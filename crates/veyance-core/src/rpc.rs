@@ -8,7 +8,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, watch};
 
 use crate::metrics::read_process_memory;
-use crate::model::{AddDownloadRequest, DownloadId, DownloadStatus, EngineSnapshot};
+use crate::model::{APP_VERSION, AddDownloadRequest, DownloadId, DownloadStatus, EngineSnapshot};
 
 const MAX_REQUEST_BYTES: usize = 65_536;
 
@@ -16,6 +16,9 @@ pub enum RpcCommand {
     AddDownload(Box<AddDownloadRequest>),
     Pause(DownloadId),
     Resume(DownloadId),
+    Retry(DownloadId),
+    PauseAll,
+    ResumeAll,
 }
 
 pub struct RpcServerHandle {
@@ -69,6 +72,8 @@ struct RpcHealth {
     app: &'static str,
     version: &'static str,
     active: usize,
+    queued: usize,
+    total_speed_bps: u64,
     ram_bytes: u64,
 }
 
@@ -182,8 +187,10 @@ async fn handle_connection(
         let payload = RpcHealth {
             ok: true,
             app: "veyance",
-            version: "0.1.0",
+            version: APP_VERSION,
             active: snap.active_count,
+            queued: snap.queued_count,
+            total_speed_bps: snap.total_speed_bps,
             ram_bytes: mem.working_set_bytes,
         };
         let json =
@@ -260,6 +267,18 @@ async fn handle_connection(
         return;
     }
 
+    if method == "POST" && path == "/api/v1/downloads/pause-all" {
+        let _ = cmd_tx.send(RpcCommand::PauseAll);
+        let _ = write_json_response(&mut stream, "200 OK", r#"{"ok":true}"#).await;
+        return;
+    }
+
+    if method == "POST" && path == "/api/v1/downloads/resume-all" {
+        let _ = cmd_tx.send(RpcCommand::ResumeAll);
+        let _ = write_json_response(&mut stream, "200 OK", r#"{"ok":true}"#).await;
+        return;
+    }
+
     if method == "POST"
         && let Some(rest) = path.strip_prefix("/api/v1/downloads/")
     {
@@ -274,6 +293,13 @@ async fn handle_connection(
             && let Ok(id) = id_str.parse::<DownloadId>()
         {
             let _ = cmd_tx.send(RpcCommand::Resume(id));
+            let _ = write_json_response(&mut stream, "200 OK", r#"{"ok":true}"#).await;
+            return;
+        }
+        if let Some(id_str) = rest.strip_suffix("/retry")
+            && let Ok(id) = id_str.parse::<DownloadId>()
+        {
+            let _ = cmd_tx.send(RpcCommand::Retry(id));
             let _ = write_json_response(&mut stream, "200 OK", r#"{"ok":true}"#).await;
             return;
         }

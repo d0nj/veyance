@@ -82,9 +82,34 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  build-extension:
+    name: Package Browser Extension (Chrome & Firefox)
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Package Chrome and Firefox extensions
+        shell: pwsh
+        run: ./scripts/package-extension.ps1 -OutDir dist
+
+      - name: Upload extension artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: veyance-extension
+          path: |
+            dist/veyance-extension-*-chrome.zip
+            dist/veyance-extension-*-firefox.xpi
+            dist/SHA256SUMS-extension.txt
+          retention-days: 7
+          if-no-files-found: error
+
   publish-release:
     name: Publish GitHub Release Assets
-    needs: [release-please, build-windows]
+    needs: [release-please, build-windows, build-extension]
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -93,7 +118,7 @@ jobs:
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
-          pattern: veyance-windows-*
+          pattern: veyance-*
           path: artifacts
           merge-multiple: true
           digest-mismatch: error
@@ -113,5 +138,7 @@ jobs:
             artifacts/veyance-*-setup.exe \
             artifacts/veyance-*-portable.zip \
             artifacts/veyance-*.tar.zst \
+            artifacts/veyance-extension-*-chrome.zip \
+            artifacts/veyance-extension-*-firefox.xpi \
             artifacts/SHA256SUMS.txt \
             --clobber

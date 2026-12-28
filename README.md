@@ -59,9 +59,18 @@ Your downloaded files stay untouched.
 
 `Ctrl+N` Add URL · `Ctrl+F` Filter · `Ctrl+I` Inspector · `Ctrl+B` Collapse sidebar · `Space` Pause / resume · `Up` / `Down` Navigate · `Delete` Remove · `Escape` Dismiss
 
+## Browser extension (Chrome & Firefox)
+
+Capture browser downloads automatically or right-click any link with **Download with Veyance** (`extensions/browser/`).
+
+1. Turn on **Browser API** in Veyance Settings and copy your Bearer token.
+2. **Chrome / Edge / Brave:** open `chrome://extensions`, enable Developer mode, and load `extensions/browser/` (or grab `veyance-extension-*-chrome.zip` from Releases).
+3. **Firefox:** grab `veyance-extension-*-firefox.xpi` from Releases (or run `./scripts/package-extension.ps1`) and load it in `about:debugging`.
+4. Paste your Bearer token in the extension popup Settings.
+
 ## Local API
 
-Turn on **Browser API** in Settings to expose a localhost-only endpoint on `127.0.0.1:6890` protected by a per-install Bearer token (one-click copy in Settings):
+The same localhost endpoint (`127.0.0.1:6890`) works from scripts and CLIs too:
 
 ```bash
 curl -X POST http://127.0.0.1:6890/api/v1/downloads \
@@ -70,7 +79,7 @@ curl -X POST http://127.0.0.1:6890/api/v1/downloads \
   -d '{"url":"https://example.com/archive.tar.zst","mirrors":["https://mirror.example.com/archive.tar.zst"]}'
 ```
 
-Also exposes `GET /api/v1/health`, `GET /api/v1/downloads`, and `POST /api/v1/downloads/{id}/{pause,resume}`.
+Also exposes `GET /api/v1/health`, `GET /api/v1/downloads`, and `POST /api/v1/downloads/{id}/{pause,resume,retry}`, plus `pause-all` / `resume-all`.
 
 ## Build from source
 

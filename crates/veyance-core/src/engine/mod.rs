@@ -478,6 +478,9 @@ impl Coordinator {
                             RpcCommand::AddDownload(req) => self.handle_command(Command::AddDownload(*req)).await,
                             RpcCommand::Pause(id) => self.handle_command(Command::Pause(id)).await,
                             RpcCommand::Resume(id) => self.handle_command(Command::Resume(id)).await,
+                            RpcCommand::Retry(id) => self.handle_command(Command::Retry(id)).await,
+                            RpcCommand::PauseAll => self.handle_command(Command::PauseAll).await,
+                            RpcCommand::ResumeAll => self.handle_command(Command::ResumeAll).await,
                         }
                     }
                 }
