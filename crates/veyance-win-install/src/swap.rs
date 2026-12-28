@@ -485,16 +485,11 @@ mod imp {
                     return Err(format!("failed to remove {}: {e}", p.display()));
                 }
             }
-            let has_state = root.join("state.json").exists();
             let root_str = root.display().to_string();
             let exe_str = exe.display().to_string();
-            let script = if has_state {
-                format!(
-                    "ping 127.0.0.1 -n 2 > nul & del /F /Q \"{exe_str}\" & rmdir \"{root_str}\" 2>nul"
-                )
-            } else {
-                format!("ping 127.0.0.1 -n 2 > nul & rmdir /S /Q \"{root_str}\"")
-            };
+            let script = format!(
+                "ping 127.0.0.1 -n 2 > nul & del /F /Q \"{exe_str}\" & rmdir \"{root_str}\" 2>nul"
+            );
             let workdir = std::env::var_os("TEMP")
                 .map(PathBuf::from)
                 .unwrap_or_else(|| PathBuf::from(r"C:\"));
