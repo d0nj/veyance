@@ -15,7 +15,7 @@ use crate::ui::toolbar::category_icon;
 pub(super) fn download_row(
     rec: &DownloadRecord,
     selected: bool,
-    confirm_remove: bool,
+    confirm_delete: Option<bool>,
     theme: &VeyanceTheme,
 ) -> El {
     let id = rec.id;
@@ -49,26 +49,36 @@ pub(super) fn download_row(
         ));
     }
 
-    let mut quick_actions = row().center_y().gap(2.0);
+    let mut quick_actions = row().center_y().gap(4.0);
 
-    if confirm_remove {
-        quick_actions = quick_actions
-            .child(plate_btn(
-                format!("dl-{id}-cancel-del"),
-                "Cancel",
+    if let Some(disk_only) = confirm_delete {
+        quick_actions = quick_actions.child(plate_btn(
+            format!("dl-{id}-cancel-del"),
+            "Cancel",
+            None,
+            24.0,
+            false,
+            theme,
+            |s: &mut VeyanceApp, _| s.confirm_delete = None,
+        ));
+        if !disk_only {
+            quick_actions = quick_actions.child(plate_btn(
+                format!("dl-{id}-confirm-remove"),
+                "Remove",
                 None,
                 24.0,
                 false,
                 theme,
-                |s: &mut VeyanceApp, _| s.confirm_delete = None,
-            ))
-            .child(danger_btn(
-                format!("dl-{id}-confirm-del"),
-                "Remove",
-                24.0,
-                theme,
                 move |s: &mut VeyanceApp, tx: &mut Tx| s.remove_download(id, false, Some(tx)),
             ));
+        }
+        quick_actions = quick_actions.child(danger_btn(
+            format!("dl-{id}-confirm-delete-file"),
+            "Delete file",
+            24.0,
+            theme,
+            move |s: &mut VeyanceApp, tx: &mut Tx| s.remove_download(id, true, Some(tx)),
+        ));
     } else {
         match rec.status {
             DownloadStatus::Downloading | DownloadStatus::Probing | DownloadStatus::Queued => {

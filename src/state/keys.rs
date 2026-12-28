@@ -112,7 +112,7 @@ impl VeyanceApp {
             }
             Key::Delete => {
                 if let Some(id) = self.selected_id {
-                    self.remove_download(id, false, Some(tx));
+                    self.confirm_delete = Some((id, false));
                     return true;
                 }
             }

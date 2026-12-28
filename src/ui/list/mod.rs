@@ -38,10 +38,14 @@ pub fn download_list(app: &VeyanceApp, theme: &Rc<VeyanceTheme>) -> El {
         move |s: &VeyanceApp, pos| {
             let i = idx_for_row[pos];
             if let Some(rec) = s.snapshot.downloads.get(i) {
+                let confirm_delete = s
+                    .confirm_delete
+                    .filter(|(cid, _)| *cid == rec.id)
+                    .map(|(_, disk)| disk);
                 row::download_row(
                     rec,
                     s.selected_id == Some(rec.id),
-                    s.confirm_delete == Some((rec.id, false)),
+                    confirm_delete,
                     &theme_for_row,
                 )
             } else {
