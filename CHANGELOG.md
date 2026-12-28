@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.2](https://github.com/d0nj/veyance/compare/v0.1.1...v0.1.2) (2026-12-28)
+
+
+### Features
+
+* **capture:** add confirmation dialog before starting browser-captured downloads ([8e3bcbe](https://github.com/d0nj/veyance/commit/8e3bcbe3464705a94d46ac04545bd4de7a0144a3))
+* **settings:** add toggleable open-on-startup option via Windows Run registry ([19e6871](https://github.com/d0nj/veyance/commit/19e6871cee7aa80c49316796462ad924c9a8c658))
+
+
+### Bug Fixes
+
+* **extension:** align manifests and permissions with Chrome Web Store and Firefox AMO policies ([84620a1](https://github.com/d0nj/veyance/commit/84620a161d7bffaa32e4729d74019839b9f02af6))
+
 ## [0.1.1](https://github.com/d0nj/veyance/compare/v0.1.0...v0.1.1) (2026-12-28)
 
 

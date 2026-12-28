@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Veyance",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Capture browser downloads and links directly into Veyance.",
   "homepage_url": "https://github.com/d0nj/veyance",
   "minimum_chrome_version": "123",
