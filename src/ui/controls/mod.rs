@@ -36,7 +36,7 @@ pub fn primary_btn(
         .h(height)
         .px(12.0)
         .radius(4.0)
-        .center_y()
+        .center()
         .gap(6.0)
         .fill(theme.accent)
         .hover_fill(theme.accent_hover)
@@ -79,7 +79,7 @@ pub fn plate_btn(
         .h(height)
         .px(10.0)
         .radius(4.0)
-        .center_y()
+        .center()
         .gap(6.0)
         .fill(bg)
         .hover_fill(if active {
@@ -113,7 +113,7 @@ pub fn danger_btn(
         .h(height)
         .px(10.0)
         .radius(4.0)
-        .center_y()
+        .center()
         .fill(theme.failed_soft)
         .hover_fill(theme.failed.alpha(0.24))
         .border(1.0, theme.failed.alpha(0.45))
@@ -171,7 +171,7 @@ pub fn ghost_icon_btn(
 
 pub fn status_tag(status: DownloadStatus, theme: &VeyanceTheme) -> El {
     let (fg, bg) = status_colors(status, theme);
-    row().center_y().px(6.0).py(2.0).radius(3.0).fill(bg).child(
+    row().center().px(6.0).py(2.0).radius(3.0).fill(bg).child(
         text(status_tag_label(status))
             .font(TextStyle::new(11.0, 500.0).lh(14.0))
             .color(fg),
@@ -179,7 +179,7 @@ pub fn status_tag(status: DownloadStatus, theme: &VeyanceTheme) -> El {
 }
 
 pub fn spec_chip(label: impl Into<String>, fg: Color, bg: Color) -> El {
-    row().center_y().px(6.0).py(2.0).radius(3.0).fill(bg).child(
+    row().center().px(6.0).py(2.0).radius(3.0).fill(bg).child(
         text(label.into())
             .font(TextStyle::new(11.0, 500.0).lh(14.0))
             .font_features([(*b"tnum", 1)])

@@ -1,4 +1,4 @@
-use rune::{Cursor, El, Key, KeyEvent, TextEdit, TextStyle, Tx, el, row, text};
+use rune::{Cursor, El, Key, KeyEvent, TextEdit, TextStyle, Tx, el, icon, row, text};
 use rune_kit::TextInput;
 
 use crate::icons;
@@ -105,22 +105,18 @@ pub(super) fn single_body(
                     .hover_fill(theme.control_hover)
                     .border(1.0, theme.border_subtle)
                     .cursor(Cursor::Pointer)
-                    .child(
-                        text("-")
-                            .font(TextStyle::new(13.0, 600.0).lh(15.0))
-                            .color(theme.fg),
-                    )
+                    .child(icon(&icons::MINUS, 11.0).color(theme.fg))
                     .on_press(|s: &mut VeyanceApp| {
                         s.add_form.connections = s.add_form.connections.saturating_sub(1).max(1);
                     }),
             )
             .child(
-                text(app.add_form.connections.to_string())
-                    .font(TextStyle::new(12.0, 600.0).lh(15.0))
-                    .font_features([(*b"tnum", 1)])
-                    .color(theme.fg)
-                    .w(20.0)
-                    .center(),
+                el().w(22.0).h(24.0).center().child(
+                    text(app.add_form.connections.to_string())
+                        .font(TextStyle::new(12.0, 600.0).lh(15.0))
+                        .font_features([(*b"tnum", 1)])
+                        .color(theme.fg),
+                ),
             )
             .child(
                 el().key("add-conn-inc")
@@ -131,11 +127,7 @@ pub(super) fn single_body(
                     .hover_fill(theme.control_hover)
                     .border(1.0, theme.border_subtle)
                     .cursor(Cursor::Pointer)
-                    .child(
-                        text("+")
-                            .font(TextStyle::new(13.0, 600.0).lh(15.0))
-                            .color(theme.fg),
-                    )
+                    .child(icon(&icons::PLUS, 11.0).color(theme.fg))
                     .on_press(|s: &mut VeyanceApp| {
                         s.add_form.connections = (s.add_form.connections + 1).min(16);
                     }),

@@ -21,7 +21,7 @@ fn tab_pill(
         .h(24.0)
         .px(10.0)
         .radius(4.0)
-        .center_y()
+        .center()
         .fill(if active {
             theme.accent_soft
         } else {

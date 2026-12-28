@@ -1,4 +1,4 @@
-use rune::{El, TextStyle, col, el, row, text};
+use rune::{Align, El, TextStyle, col, el, row, text};
 use veyance_core::{DownloadRecord, SegmentStatus};
 
 use crate::format::{format_eta, format_speed};
@@ -143,7 +143,8 @@ pub(super) fn segments_section(rec: &DownloadRecord, theme: &VeyanceTheme) -> El
                 .font(TextStyle::new(11.0, 500.0).lh(14.0))
                 .font_features([(*b"tnum", 1)])
                 .color(theme.fg_faint)
-                .w(32.0),
+                .w(34.0)
+                .align(Align::End),
         );
         list = list.child(seg_row);
     }

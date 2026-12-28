@@ -100,7 +100,7 @@ pub fn machined_segment(
             .h(22.0)
             .px(8.0)
             .radius(3.0)
-            .center_y()
+            .center()
             .gap(6.0)
             .fill(bg)
             .hover_fill(if is_active {

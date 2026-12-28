@@ -101,14 +101,16 @@ fn nav_row(
         if spec.count > 0 {
             let badge_color = spec.dot_color.unwrap_or(theme.rail_fg_faint);
             item = item.child(
-                text(spec.count.to_string())
-                    .font(TextStyle::new(11.0, 500.0).lh(14.0))
-                    .font_features([(*b"tnum", 1)])
-                    .color(if selected {
-                        theme.rail_accent
-                    } else {
-                        badge_color
-                    }),
+                el().w(m.icon).h(m.icon).center().child(
+                    text(spec.count.to_string())
+                        .font(TextStyle::new(11.0, 500.0).lh(14.0))
+                        .font_features([(*b"tnum", 1)])
+                        .color(if selected {
+                            theme.rail_accent
+                        } else {
+                            badge_color
+                        }),
+                ),
             );
         }
     }

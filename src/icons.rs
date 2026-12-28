@@ -96,6 +96,12 @@ pub static PLUS: Icon = Icon {
     body: r#"<path d="M8 3.25V12.75M3.25 8H12.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>"#,
 };
 
+pub static MINUS: Icon = Icon {
+    name: "veyance-minus",
+    view: 16.0,
+    body: r#"<path d="M3.25 8H12.75" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>"#,
+};
+
 pub static SEARCH: Icon = Icon {
     name: "veyance-search",
     view: 16.0,

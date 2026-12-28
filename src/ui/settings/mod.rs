@@ -2,9 +2,10 @@ mod network;
 mod queues;
 mod storage;
 
-use rune::{Cursor, El, ScrollSpec, TextStyle, col, el, row, text};
+use rune::{Cursor, El, ScrollSpec, TextStyle, col, el, icon, row, text};
 use rune_kit::scroll_bar;
 
+use crate::icons;
 use crate::state::VeyanceApp;
 use crate::theme::VeyanceTheme;
 
@@ -69,20 +70,16 @@ pub(super) fn stepper(
                 .hover_fill(theme.control_hover)
                 .border(1.0, theme.border_subtle)
                 .cursor(Cursor::Pointer)
-                .child(
-                    text("-")
-                        .font(TextStyle::new(14.0, 600.0).lh(16.0))
-                        .color(theme.fg),
-                )
+                .child(icon(&icons::MINUS, 12.0).color(theme.fg))
                 .on_press(on_dec),
         )
         .child(
-            text(value.to_string())
-                .font(TextStyle::new(13.0, 600.0).lh(18.0))
-                .font_features([(*b"tnum", 1)])
-                .color(theme.fg)
-                .w(26.0)
-                .center(),
+            el().w(26.0).h(26.0).center().child(
+                text(value.to_string())
+                    .font(TextStyle::new(13.0, 600.0).lh(18.0))
+                    .font_features([(*b"tnum", 1)])
+                    .color(theme.fg),
+            ),
         )
         .child(
             el().key(format!("{key_prefix}-inc"))
@@ -93,11 +90,7 @@ pub(super) fn stepper(
                 .hover_fill(theme.control_hover)
                 .border(1.0, theme.border_subtle)
                 .cursor(Cursor::Pointer)
-                .child(
-                    text("+")
-                        .font(TextStyle::new(14.0, 600.0).lh(16.0))
-                        .color(theme.fg),
-                )
+                .child(icon(&icons::PLUS, 12.0).color(theme.fg))
                 .on_press(on_inc),
         )
 }

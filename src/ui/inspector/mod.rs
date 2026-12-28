@@ -1,7 +1,7 @@
 mod details;
 mod telemetry;
 
-use rune::{El, ScrollSpec, TextStyle, Tx, col, el, row, text};
+use rune::{Align, El, ScrollSpec, TextStyle, Tx, col, el, row, text};
 use rune_kit::scroll_bar;
 use veyance_core::DownloadStatus;
 
@@ -25,6 +25,7 @@ pub fn inspector(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
                 text("Select a download to view segments, mirrors, and checksums.")
                     .font(TextStyle::new(12.5, 400.0).lh(18.0))
                     .color(theme.fg_faint)
+                    .align(Align::Center)
                     .wrap(),
             );
     };
