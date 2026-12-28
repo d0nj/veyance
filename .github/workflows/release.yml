@@ -132,9 +132,11 @@ jobs:
       - name: Upload assets to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.release-please.outputs.tag_name }}
         run: |
           gh release upload "$TAG" \
+            --repo "$GH_REPO" \
             artifacts/veyance-*-setup.exe \
             artifacts/veyance-*-portable.zip \
             artifacts/veyance-*.tar.zst \
