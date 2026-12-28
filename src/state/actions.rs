@@ -1132,6 +1132,28 @@ impl VeyanceApp {
         }
     }
 
+    pub fn set_launch_at_login(&mut self, enabled: bool, tx: Option<&mut Tx>) {
+        #[cfg(windows)]
+        if self.engine.is_some()
+            && let Err(err) = veyance_win_install::set_launch_at_login(enabled)
+        {
+            self.show_toast(format!("Failed to update startup setting: {err}"), true, tx);
+            return;
+        }
+        let mut cfg = self.snapshot.config.clone();
+        cfg.launch_at_login = enabled;
+        self.update_config(cfg);
+        self.show_toast(
+            if enabled {
+                "Veyance will open on startup"
+            } else {
+                "Removed Veyance from startup"
+            },
+            false,
+            tx,
+        );
+    }
+
     pub fn set_theme_mode(&mut self, mode: ThemeMode, tx: &mut Tx) {
         self.theme_mode = mode;
         tx.set_color_scheme(mode.color_scheme());

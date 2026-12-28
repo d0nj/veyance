@@ -234,6 +234,21 @@ pub(super) fn behavior_section(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
     col()
         .w_full()
         .child(setting_row(
+            "Open on startup",
+            Some("Launch Veyance automatically when you sign in"),
+            machined_switch(
+                "settings-launch-at-login",
+                "Open on startup",
+                cfg.launch_at_login,
+                theme,
+                |s: &mut VeyanceApp, tx: &mut Tx| {
+                    let next = !s.snapshot.config.launch_at_login;
+                    s.set_launch_at_login(next, Some(tx));
+                },
+            ),
+            theme,
+        ))
+        .child(setting_row(
             "Auto-resume on startup",
             None,
             machined_switch(

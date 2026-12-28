@@ -77,6 +77,8 @@ pub struct EngineConfig {
     pub default_connections: u8,
     pub global_speed_limit_bps: Option<u64>,
     pub auto_resume_on_start: bool,
+    #[serde(default)]
+    pub launch_at_login: bool,
     pub close_to_tray: bool,
     pub user_agent: String,
     pub min_segment_bytes: u64,
@@ -109,6 +111,7 @@ impl Default for EngineConfig {
             default_connections: 8,
             global_speed_limit_bps: None,
             auto_resume_on_start: false,
+            launch_at_login: false,
             close_to_tray: true,
             user_agent: String::from("Veyance/0.1"),
             min_segment_bytes: 1024 * 1024,

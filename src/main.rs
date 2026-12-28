@@ -324,6 +324,19 @@ fn main() {
     let tray_available = tray.is_some();
 
     app.color_scheme(initial_scheme)
-        .init(move || VeyanceApp::new(engine, startup_error, tray_available))
+        .init(move || {
+            #[cfg_attr(not(windows), allow(unused_mut))]
+            let mut state = VeyanceApp::new(engine, startup_error, tray_available);
+            #[cfg(windows)]
+            if state.engine.is_some() {
+                let reg_enabled = veyance_win_install::is_launch_at_login_enabled();
+                if state.snapshot.config.launch_at_login != reg_enabled {
+                    let mut cfg = state.snapshot.config.clone();
+                    cfg.launch_at_login = reg_enabled;
+                    state.update_config(cfg);
+                }
+            }
+            state
+        })
         .run();
 }
