@@ -89,12 +89,21 @@ pub fn add_bar(app: &VeyanceApp, theme: &VeyanceTheme, pane_w: f32) -> El {
         ))
         .child(tab_pill(
             "add-tab-batch",
-            "Batch pattern",
+            "Batch / URLs",
             app.add_form.tab == AddTab::Batch,
             AddTab::Batch,
             theme,
         ))
         .child(el().grow(1.0))
+        .child(plate_btn(
+            "add-url-import-txt",
+            "Import .txt",
+            Some(&icons::IMPORT_FILE),
+            24.0,
+            false,
+            theme,
+            |s: &mut VeyanceApp, tx: &mut Tx| s.open_import_url_file_dialog(tx),
+        ))
         .child(ghost_icon_btn(
             "add-url-close",
             &icons::CLOSE,

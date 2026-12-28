@@ -471,8 +471,9 @@ pub fn scene_batch(app: &mut VeyanceApp) {
     app.inspector_open = false;
     app.add_form.open = true;
     app.add_form.tab = AddTab::Batch;
-    app.add_form.batch_pattern =
-        TextEdit::new("https://cdn.example.com/releases/pkg-[01-12].tar.zst");
+    app.add_form.batch_pattern = TextEdit::new(
+        "https://releases.ubuntu.com/24.04.2/ubuntu-24.04.2-desktop-amd64.iso\nhttps://download.blender.org/release/Blender4.4/blender-4.4.0-windows-x64.zip\nhttps://cdn.example.com/releases/pkg-[01-10].tar.zst",
+    );
 }
 
 pub fn scene_collapsed(app: &mut VeyanceApp) {

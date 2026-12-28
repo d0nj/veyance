@@ -1,4 +1,4 @@
-use rune::{Cursor, El, Key, KeyEvent, TextEdit, TextStyle, Tx, el, icon, row, text};
+use rune::{ClipboardContent, Cursor, El, Key, KeyEvent, TextStyle, Tx, el, icon, row, text};
 use rune_kit::TextInput;
 
 use crate::icons;
@@ -16,11 +16,14 @@ pub(super) fn single_body(
     pane_w: f32,
 ) -> El {
     let url_input = TextInput::new(&app.add_form.url)
-        .placeholder("https://example.com/archive.zip")
+        .placeholder("Paste URL, multiple lines, or cURL")
         .width(None)
         .height(30.0)
         .invalid(app.add_form.error.is_some())
         .on_edit(|s: &mut VeyanceApp| &mut s.add_form.url)
+        .on_input_paste(|s: &mut VeyanceApp, clip: &ClipboardContent, tx: &mut Tx| {
+            s.handle_single_input_paste(clip, tx)
+        })
         .on_key_preview(|s: &mut VeyanceApp, ev: &KeyEvent, tx: &mut Tx| {
             if ev.key == Key::Enter {
                 s.submit_add_url(Some(tx));
@@ -41,12 +44,8 @@ pub(super) fn single_body(
         false,
         theme,
         |_: &mut VeyanceApp, tx: &mut Tx| {
-            tx.read_clipboard(|s: &mut VeyanceApp, content, _| {
-                let pasted = content.text().trim();
-                if !pasted.is_empty() {
-                    s.add_form.url = TextEdit::new(pasted.to_owned());
-                    s.add_form.error = None;
-                }
+            tx.read_clipboard(|s: &mut VeyanceApp, content, tx| {
+                s.handle_paste_button(false, content, tx);
             });
         },
     );

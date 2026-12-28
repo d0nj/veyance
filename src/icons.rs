@@ -233,3 +233,9 @@ pub static EXPORT_FILE: Icon = Icon {
     view: 16.0,
     body: r#"<path d="M8 10.5V2.75M5 5.5L8 2.75L11 5.5M3 10.5V12.25C3 12.8 3.45 13.25 4 13.25H12C12.55 13.25 13 12.8 13 12.25V10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
 };
+
+pub static IMPORT_FILE: Icon = Icon {
+    name: "veyance-import-file",
+    view: 16.0,
+    body: r#"<path d="M8 2.75V10.5M5 7.75L8 10.5L11 7.75M3 10.5V12.25C3 12.8 3.45 13.25 4 13.25H12C12.55 13.25 13 12.8 13 12.25V10.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
+};

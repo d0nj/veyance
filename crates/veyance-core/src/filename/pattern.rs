@@ -20,20 +20,32 @@ pub fn validate_download_url(raw: &str) -> Result<Url, String> {
     Ok(parsed)
 }
 
+fn strip_bom(text: &str) -> &str {
+    text.strip_prefix('\u{feff}').unwrap_or(text)
+}
+
+fn strip_url_prefix(line: &str) -> &str {
+    if line
+        .as_bytes()
+        .get(..4)
+        .is_some_and(|b| b.eq_ignore_ascii_case(b"url="))
+    {
+        &line[4..]
+    } else {
+        line
+    }
+}
+
 pub fn extract_urls_from_text(text: &str) -> Vec<String> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
-    for line in text.lines() {
+    for line in strip_bom(text).lines() {
         let trimmed_line = line.trim();
-        let effective_line = if trimmed_line
-            .as_bytes()
-            .get(..4)
-            .is_some_and(|b| b.eq_ignore_ascii_case(b"url="))
+        if trimmed_line.is_empty() || trimmed_line.starts_with('#') || trimmed_line.starts_with(';')
         {
-            &trimmed_line[4..]
-        } else {
-            trimmed_line
-        };
+            continue;
+        }
+        let effective_line = strip_url_prefix(trimmed_line);
 
         for token in effective_line.split_whitespace() {
             let cleaned = token
@@ -53,22 +65,8 @@ pub fn extract_urls_from_text(text: &str) -> Vec<String> {
     out
 }
 
-pub fn expand_url_pattern(pattern: &str) -> Result<Vec<String>, String> {
-    let trimmed = pattern.trim();
-    if trimmed.is_empty() {
-        return Err(String::from("Pattern is empty"));
-    }
-
-    if trimmed.contains('\n') || trimmed.contains('\r') || trimmed.contains(' ') {
-        let urls = extract_urls_from_text(trimmed);
-        if urls.is_empty() {
-            return Err(String::from("No valid HTTP/HTTPS URLs found"));
-        }
-        return Ok(urls);
-    }
-
-    let mut current = vec![trimmed.to_string()];
-    let mut expanded_any = false;
+fn expand_token_ranges(tok: &str) -> Result<Vec<String>, String> {
+    let mut current = vec![tok.to_string()];
 
     loop {
         let mut next = Vec::new();
@@ -77,7 +75,6 @@ pub fn expand_url_pattern(pattern: &str) -> Result<Vec<String>, String> {
         for base in &current {
             if let Some((open, close, items)) = find_next_range(base) {
                 progressed = true;
-                expanded_any = true;
                 let prefix = &base[..open];
                 let suffix = &base[close + 1..];
                 for item in &items {
@@ -100,20 +97,82 @@ pub fn expand_url_pattern(pattern: &str) -> Result<Vec<String>, String> {
         current = next;
     }
 
-    if !expanded_any {
-        let urls = extract_urls_from_text(trimmed);
-        if urls.is_empty() {
-            return Err(String::from("Invalid URL"));
-        }
-        return Ok(urls);
+    Ok(current)
+}
+
+pub fn expand_url_pattern(pattern: &str) -> Result<Vec<String>, String> {
+    let trimmed = strip_bom(pattern).trim();
+    if trimmed.is_empty() {
+        return Err(String::from("Enter one or more URLs or a pattern"));
     }
 
-    let mut validated = Vec::with_capacity(current.len());
-    for candidate in current {
-        let parsed = validate_download_url(&candidate)?;
-        validated.push(parsed.to_string());
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    let mut first_range_err: Option<String> = None;
+
+    for line in trimmed.lines() {
+        let trimmed_line = line.trim();
+        if trimmed_line.is_empty() || trimmed_line.starts_with('#') || trimmed_line.starts_with(';')
+        {
+            continue;
+        }
+        let effective_line = strip_url_prefix(trimmed_line);
+
+        for token in effective_line.split_whitespace() {
+            let tok = token.trim_matches(['"', '\'', '<', '>', '(', ')', ',', ';']);
+            if tok.is_empty() {
+                continue;
+            }
+            if tok.contains("://") && find_next_range(tok).is_some() {
+                let expanded = expand_token_ranges(tok)?;
+                for candidate in expanded {
+                    match validate_download_url(&candidate) {
+                        Ok(parsed) => {
+                            let normalized = parsed.to_string();
+                            if seen.insert(normalized.clone()) {
+                                if out.len() >= MAX_BULK_URLS {
+                                    return Err(format!(
+                                        "Batch expansion exceeds {MAX_BULK_URLS} URL limit"
+                                    ));
+                                }
+                                out.push(normalized);
+                            }
+                        }
+                        Err(err) => {
+                            if first_range_err.is_none() {
+                                first_range_err = Some(err);
+                            }
+                        }
+                    }
+                }
+            } else {
+                let cleaned = tok
+                    .trim_matches(['[', ']'])
+                    .trim_matches(['"', '\'', '<', '>', '(', ')', ',', ';']);
+                if let Ok(parsed) = validate_download_url(cleaned) {
+                    let normalized = parsed.to_string();
+                    if seen.insert(normalized.clone()) && out.len() < MAX_BULK_URLS {
+                        out.push(normalized);
+                    }
+                }
+            }
+        }
     }
-    Ok(validated)
+
+    if out.is_empty() {
+        if !trimmed.contains(char::is_whitespace)
+            && !trimmed.starts_with('#')
+            && !trimmed.starts_with(';')
+        {
+            let err = first_range_err
+                .or_else(|| validate_download_url(strip_url_prefix(trimmed)).err())
+                .unwrap_or_else(|| String::from("Invalid URL"));
+            return Err(err);
+        }
+        return Err(String::from("No valid HTTP/HTTPS URLs found"));
+    }
+
+    Ok(out)
 }
 
 fn find_next_range(s: &str) -> Option<(usize, usize, Vec<String>)> {

@@ -173,7 +173,8 @@ pub fn open_workspace_context_menu(app: &VeyanceApp, anchor: impl Into<PopupAnch
 
     let menu = PopupMenu::new()
         .item(PopupItem::new("add-url", "Add URL...").shortcut_hint("Ctrl+N"))
-        .item(PopupItem::new("add-batch", "Batch pattern..."))
+        .item(PopupItem::new("add-batch", "Batch / multi-line URLs..."))
+        .item(PopupItem::new("import-txt", "Import URLs from .txt..."))
         .separator()
         .item(PopupItem::new("pause-all", "Pause all").enabled(has_active))
         .item(PopupItem::new("resume-all", "Resume all").enabled(has_paused))
@@ -188,6 +189,7 @@ pub fn open_workspace_context_menu(app: &VeyanceApp, anchor: impl Into<PopupAnch
         match action {
             "add-url" => s.open_add_url(AddTab::Single, Some(tx)),
             "add-batch" => s.open_add_url(AddTab::Batch, Some(tx)),
+            "import-txt" => s.open_import_url_file_dialog(tx),
             "pause-all" => s.pause_all(Some(tx)),
             "resume-all" => s.resume_all(Some(tx)),
             "retry-failed" => s.retry_all_failed(Some(tx)),

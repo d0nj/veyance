@@ -1,5 +1,6 @@
 use rune::{
-    Align, El, Key, KeyEvent, PointerPress, TextEdit, TextStyle, Tx, col, icon, row, text,
+    Align, ClipboardContent, El, Key, KeyEvent, PointerPress, TextEdit, TextStyle, Tx, col, icon,
+    row, text,
 };
 use rune_kit::TextInput;
 
@@ -44,11 +45,14 @@ pub(super) fn empty_state(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
     }
 
     let url_input = TextInput::new(&app.add_form.url)
-        .placeholder("https://example.com/archive.zip")
+        .placeholder("Paste URL, multiple lines, or cURL")
         .width(None)
         .height(34.0)
         .invalid(app.add_form.error.is_some())
         .on_edit(|s: &mut VeyanceApp| &mut s.add_form.url)
+        .on_input_paste(|s: &mut VeyanceApp, clip: &ClipboardContent, tx: &mut Tx| {
+            s.handle_single_input_paste(clip, tx)
+        })
         .on_key_preview(|s: &mut VeyanceApp, ev: &KeyEvent, tx: &mut Tx| {
             if ev.key == Key::Enter {
                 s.submit_add_url(Some(tx));
@@ -61,6 +65,16 @@ pub(super) fn empty_state(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
         .min_w(0.0)
         .key("empty-url-input");
 
+    let import_btn = plate_btn(
+        "empty-import-txt",
+        "Import .txt",
+        Some(&icons::IMPORT_FILE),
+        34.0,
+        false,
+        theme,
+        |s: &mut VeyanceApp, tx: &mut Tx| s.open_import_url_file_dialog(tx),
+    );
+
     let start_btn = primary_btn(
         "empty-url-submit",
         "Download",
@@ -72,7 +86,7 @@ pub(super) fn empty_state(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
 
     let mut card = col()
         .w_full()
-        .max_w(480.0)
+        .max_w(540.0)
         .items_center()
         .gap(12.0)
         .child(icon(&icons::BRAND_MARK, 28.0).color(theme.accent))
@@ -83,7 +97,7 @@ pub(super) fn empty_state(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
                 .align(Align::Center),
         )
         .child(
-            text("Paste an HTTP or HTTPS link to start a download, or drop a .txt or .url file.")
+            text("Paste one or more HTTP/HTTPS links, or import or drop a .txt or .url file.")
                 .font(TextStyle::new(13.0, 400.0).lh(19.0))
                 .color(theme.fg_muted)
                 .align(Align::Center)
@@ -96,6 +110,7 @@ pub(super) fn empty_state(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
                 .gap(8.0)
                 .center_y()
                 .child(url_input)
+                .child(import_btn)
                 .child(start_btn),
         );
 
