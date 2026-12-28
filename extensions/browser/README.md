@@ -1,6 +1,6 @@
 # Veyance Browser Extension
 
-Captures downloads and right-clicked links from Chrome, Edge, Brave, Opera, and Firefox straight into Veyance over its authenticated localhost API (`127.0.0.1:6890`).
+Captures downloads and right-clicked links from Chrome, Edge, Brave, Opera, and Firefox straight into Veyance over its authenticated localhost API (`127.0.0.1:6890`). By default, captured downloads open a confirmation dialog in Veyance so you can review the filename, size, and destination folder before starting; this can be toggled in extension **Settings**.
 
 ## Browser Requirements
 

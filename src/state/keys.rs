@@ -6,26 +6,11 @@ use crate::ui::context_menu::open_download_context_menu;
 
 impl VeyanceApp {
     pub fn handle_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
-        if ev.is_command('n') {
-            self.open_add_url(AddTab::Single, Some(tx));
-            return true;
-        }
-        if ev.is_command('f') {
-            if self.nav == NavView::Settings {
-                self.nav = NavView::Transfers(TransferFilter::All);
-            }
-            tx.focus("toolbar-search", false);
-            return true;
-        }
-        if ev.is_command('i') {
-            self.inspector_open = !self.inspector_open;
-            return true;
-        }
-        if ev.is_command('b') {
-            self.sidebar_collapsed = !self.sidebar_collapsed;
-            return true;
-        }
         if ev.key == Key::Escape {
+            if self.capture_dialog.is_some() {
+                self.discard_capture_download(Some(tx));
+                return true;
+            }
             if self.confirm_delete.is_some() {
                 self.confirm_delete = None;
                 return true;
@@ -39,6 +24,27 @@ impl VeyanceApp {
                 return true;
             }
             return false;
+        }
+        if self.capture_dialog.is_none() {
+            if ev.is_command('n') {
+                self.open_add_url(AddTab::Single, Some(tx));
+                return true;
+            }
+            if ev.is_command('f') {
+                if self.nav == NavView::Settings {
+                    self.nav = NavView::Transfers(TransferFilter::All);
+                }
+                tx.focus("toolbar-search", false);
+                return true;
+            }
+            if ev.is_command('i') {
+                self.inspector_open = !self.inspector_open;
+                return true;
+            }
+            if ev.is_command('b') {
+                self.sidebar_collapsed = !self.sidebar_collapsed;
+                return true;
+            }
         }
 
         let editing = self.search.focused
@@ -56,8 +62,12 @@ impl VeyanceApp {
             || self.settings_form.proxy_pass.focused
             || self.inspector_sha_input.focused
             || self.inspector_mirror_input.focused
-            || self.inspector_refresh_url_input.focused;
-        if editing || self.nav == NavView::Settings {
+            || self.inspector_refresh_url_input.focused
+            || self
+                .capture_dialog
+                .as_ref()
+                .is_some_and(|d| d.url.focused || d.filename.focused || d.speed_limit_mb.focused);
+        if editing || self.capture_dialog.is_some() || self.nav == NavView::Settings {
             return false;
         }
 

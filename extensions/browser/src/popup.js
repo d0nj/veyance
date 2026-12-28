@@ -36,6 +36,7 @@ const tokenReveal = document.getElementById("token-reveal");
 const cfgQueue = document.getElementById("cfg-queue");
 const cfgMinSize = document.getElementById("cfg-min-size");
 const cfgExcluded = document.getElementById("cfg-excluded");
+const confirmToggle = document.getElementById("confirm-toggle");
 const cookiesToggle = document.getElementById("cookies-toggle");
 const testConnBtn = document.getElementById("test-conn-btn");
 const settingsMsg = document.getElementById("settings-msg");
@@ -69,6 +70,7 @@ function fillSettingsForm(s) {
   cfgMinSize.value = String(s.minSizeMb);
   cfgExcluded.value = s.excludedDomains;
   interceptToggle.setAttribute("aria-checked", s.intercept ? "true" : "false");
+  confirmToggle.setAttribute("aria-checked", s.confirmBeforeDownload ? "true" : "false");
   cookiesToggle.setAttribute("aria-checked", s.forwardCookies ? "true" : "false");
 }
 
@@ -249,6 +251,15 @@ tokenReveal.addEventListener("click", () => {
   const hidden = cfgToken.type === "password";
   cfgToken.type = hidden ? "text" : "password";
   tokenReveal.textContent = hidden ? "Hide" : "Show";
+});
+
+confirmToggle.addEventListener("click", async () => {
+  if (!currentSettings) return;
+  currentSettings = await saveSettings({
+    ...currentSettings,
+    confirmBeforeDownload: !currentSettings.confirmBeforeDownload,
+  });
+  fillSettingsForm(currentSettings);
 });
 
 cookiesToggle.addEventListener("click", async () => {

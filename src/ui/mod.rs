@@ -1,4 +1,5 @@
 pub mod add_bar;
+pub mod capture_dialog;
 pub mod context_menu;
 pub mod controls;
 pub mod inspector;
@@ -310,6 +311,7 @@ pub fn view(app: &VeyanceApp, cx: &mut Cx<VeyanceApp>) -> El {
     }
 
     let mut overlays = Vec::new();
+    capture_dialog::build_capture_dialog(app, &theme, &mut overlays);
     if let Some(toast) = &app.toast {
         let fg = if toast.is_error {
             theme.failed

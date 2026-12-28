@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use rune::TextEdit;
 use veyance_core::{
-    APP_VERSION, ChecksumState, DEFAULT_QUEUE_ID, DownloadRecord, DownloadStatus, EngineConfig,
-    EngineSnapshot, FileCategory, NIGHT_QUEUE_ID, PostQueueAction, ProcessMemory, QueueSchedule,
-    SPEED_HISTORY_LEN, SegmentProgress, SegmentStatus, UpdateState, default_downloads_dir,
-    default_queues,
+    APP_VERSION, AddDownloadRequest, CaptureConfirmation, ChecksumState, DEFAULT_QUEUE_ID,
+    DownloadRecord, DownloadStatus, EngineConfig, EngineSnapshot, FileCategory, NIGHT_QUEUE_ID,
+    PostQueueAction, ProcessMemory, QueueSchedule, SPEED_HISTORY_LEN, SegmentProgress,
+    SegmentStatus, UpdateState, default_downloads_dir, default_queues,
 };
 
 use crate::state::{AddTab, NavView, SettingsForm, TransferFilter, VeyanceApp};
@@ -18,6 +18,7 @@ pub const SCENES: &[(&str, SceneFn)] = &[
     ("active", scene_active),
     ("add-url", scene_add_url),
     ("batch", scene_batch),
+    ("capture", scene_capture),
     ("collapsed", scene_collapsed),
     ("settings", scene_settings),
     ("light", scene_light),
@@ -425,6 +426,8 @@ pub fn scene_empty(app: &mut VeyanceApp) {
     app.sidebar_collapsed = false;
     app.inspector_open = false;
     app.add_form.open = false;
+    app.capture_dialog = None;
+    app.pending_captures.clear();
     app.selected_id = None;
     app.snapshot = Arc::new(EngineSnapshot {
         downloads: Vec::new(),
@@ -452,6 +455,8 @@ pub fn scene_active(app: &mut VeyanceApp) {
     app.sidebar_collapsed = false;
     app.inspector_open = true;
     app.add_form.open = false;
+    app.capture_dialog = None;
+    app.pending_captures.clear();
     populate_demo_downloads(app);
 }
 
@@ -495,4 +500,44 @@ pub fn scene_settings(app: &mut VeyanceApp) {
 pub fn scene_light(app: &mut VeyanceApp) {
     scene_active(app);
     app.theme_mode = ThemeMode::Light;
+}
+
+pub fn scene_capture(app: &mut VeyanceApp) {
+    scene_active(app);
+    app.inspector_open = false;
+
+    let mut first_req = AddDownloadRequest::new(
+        "https://releases.ubuntu.com/24.04.2/ubuntu-24.04.2-desktop-amd64.iso",
+    );
+    first_req.filename_override = Some(String::from("ubuntu-24.04.2-desktop-amd64.iso"));
+    first_req.referer = Some(String::from("https://ubuntu.com/download/desktop"));
+    first_req.headers = vec![
+        (
+            String::from("Cookie"),
+            String::from("session=eyJhbGciOiJIUzI1NiJ9"),
+        ),
+        (
+            String::from("User-Agent"),
+            String::from("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"),
+        ),
+    ];
+    app.enqueue_capture_confirmation(
+        CaptureConfirmation {
+            request: first_req,
+            size_bytes: Some(5_905_580_032),
+            mime_type: Some(String::from("application/x-iso9660-image")),
+        },
+        None,
+    );
+
+    let mut second_req = AddDownloadRequest::new("https://releases.ubuntu.com/24.04.2/SHA256SUMS");
+    second_req.filename_override = Some(String::from("SHA256SUMS"));
+    app.enqueue_capture_confirmation(
+        CaptureConfirmation {
+            request: second_req,
+            size_bytes: Some(2_048),
+            mime_type: Some(String::from("text/plain")),
+        },
+        None,
+    );
 }

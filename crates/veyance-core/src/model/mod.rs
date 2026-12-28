@@ -13,8 +13,8 @@ pub use download::{
     SegmentProgress, SegmentStatus,
 };
 pub use queue::{
-    DownloadQueue, EngineEvent, EngineSnapshot, PostQueueAction, ProcessMemory, QueueSchedule,
-    UpdateState, default_queues,
+    CaptureConfirmation, DownloadQueue, EngineEvent, EngineSnapshot, PostQueueAction,
+    ProcessMemory, QueueSchedule, UpdateState, default_queues,
 };
 
 pub type DownloadId = u64;

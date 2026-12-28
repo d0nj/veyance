@@ -4,16 +4,18 @@ use std::sync::Arc;
 
 use rune::{ClipboardContent, FileDialogOptions, TextEdit, Tx};
 use veyance_core::{
-    AddDownloadRequest, ChecksumState, DEFAULT_QUEUE_ID, DownloadId, DownloadQueue, DownloadRecord,
-    DownloadStatus, EngineConfig, EngineEvent, MAX_BULK_URLS, NIGHT_QUEUE_ID, ProxyMode,
-    SPEED_HISTORY_LEN, classify_file, expand_url_pattern, extract_urls_from_text,
-    filename_from_url, parse_curl_command, part_path_for, validate_download_url,
+    AddDownloadRequest, CaptureConfirmation, ChecksumState, DEFAULT_QUEUE_ID, DownloadId,
+    DownloadQueue, DownloadRecord, DownloadStatus, EngineConfig, EngineEvent, MAX_BULK_URLS,
+    NIGHT_QUEUE_ID, ProxyMode, SPEED_HISTORY_LEN, classify_file, expand_url_pattern,
+    extract_urls_from_text, filename_from_url, parse_curl_command, part_path_for,
+    validate_download_url,
 };
 
-use crate::state::{AddTab, NavView, SettingsForm, VeyanceApp};
+use crate::state::{AddTab, CaptureDialogState, NavView, SettingsForm, VeyanceApp};
 use crate::theme::{MotionMode, ThemeMode};
 
 const MAX_IMPORT_BYTES: u64 = 2 * 1024 * 1024;
+const MAX_PENDING_CAPTURES: usize = 32;
 
 impl VeyanceApp {
     fn parse_custom_header(raw: &str) -> (Option<String>, Vec<(String, String)>) {
@@ -595,7 +597,173 @@ impl VeyanceApp {
             }
             EngineEvent::Notice(msg) => self.show_toast(msg, false, tx),
             EngineEvent::Error(err) => self.show_toast(err, true, tx),
+            EngineEvent::ConfirmCapture(capture) => self.enqueue_capture_confirmation(*capture, tx),
         }
+    }
+
+    pub fn enqueue_capture_confirmation(
+        &mut self,
+        capture: CaptureConfirmation,
+        tx: Option<&mut Tx>,
+    ) {
+        if self.capture_dialog.is_none() {
+            self.capture_dialog = Some(CaptureDialogState::from_capture(
+                capture,
+                self.snapshot.config.default_dir.clone(),
+                self.snapshot.config.default_connections,
+            ));
+            if let Some(tx) = tx {
+                tx.focus("capture-filename-input", false);
+            }
+        } else if self.pending_captures.len() < MAX_PENDING_CAPTURES {
+            self.pending_captures.push_back(capture);
+        }
+    }
+
+    fn advance_capture_queue(&mut self, tx: Option<&mut Tx>) {
+        if let Some(next) = self.pending_captures.pop_front() {
+            self.capture_dialog = Some(CaptureDialogState::from_capture(
+                next,
+                self.snapshot.config.default_dir.clone(),
+                self.snapshot.config.default_connections,
+            ));
+            if let Some(tx) = tx {
+                tx.focus("capture-filename-input", false);
+            }
+        } else {
+            self.capture_dialog = None;
+        }
+    }
+
+    pub fn confirm_capture_download(&mut self, tx: Option<&mut Tx>) {
+        let parsed = {
+            let Some(dialog) = self.capture_dialog.as_mut() else {
+                return;
+            };
+            let raw_url = dialog.url.text.trim().to_owned();
+            match validate_download_url(&raw_url) {
+                Ok(u) => u,
+                Err(err) => {
+                    dialog.error = Some(err);
+                    return;
+                }
+            }
+        };
+        let Some(dialog) = self.capture_dialog.take() else {
+            return;
+        };
+
+        let filename_override = {
+            let t = dialog.filename.text.trim();
+            if t.is_empty() {
+                None
+            } else {
+                Some(t.to_owned())
+            }
+        };
+        let speed_limit_bps = Self::parse_speed_mb_opt(&dialog.speed_limit_mb.text);
+        let save_dir = dialog.save_dir;
+        let queue_id = dialog.queue_id;
+        let connections = dialog.connections.clamp(1, 16);
+        let mirrors = dialog.mirrors;
+        let referer = dialog.referer;
+        let headers = dialog.headers;
+        let expected_checksum = dialog.expected_checksum;
+
+        if let Some(engine) = &self.engine {
+            let mut req = AddDownloadRequest::new(parsed.as_str().to_owned());
+            req.save_dir = Some(save_dir);
+            req.filename_override = filename_override;
+            req.max_connections = Some(connections);
+            req.expected_checksum = expected_checksum;
+            req.queue_id = Some(queue_id);
+            req.speed_limit_bps = speed_limit_bps;
+            req.mirrors = mirrors;
+            req.referer = referer;
+            req.headers = headers;
+            engine.add_download(req);
+        } else {
+            let id = self.next_preview_id;
+            self.next_preview_id += 1;
+            let filename = filename_override
+                .or_else(|| filename_from_url(&parsed))
+                .unwrap_or_else(|| String::from("download"));
+            let host = parsed.host_str().unwrap_or("localhost").to_owned();
+            let final_path = save_dir.join(&filename);
+            let part_path = part_path_for(&final_path);
+            let alg = ChecksumState::detect_algorithm(expected_checksum.as_deref()).to_owned();
+            let rec = DownloadRecord {
+                id,
+                url: parsed.as_str().to_owned(),
+                final_url: None,
+                host,
+                category: classify_file(&filename),
+                filename,
+                save_dir,
+                part_path,
+                final_path,
+                status: DownloadStatus::Queued,
+                total_bytes: dialog.size_bytes,
+                downloaded_bytes: 0,
+                speed_bps: 0,
+                peak_speed_bps: 0,
+                eta_secs: None,
+                active_connections: 0,
+                max_connections: connections,
+                supports_range: true,
+                etag: None,
+                last_modified: None,
+                content_type: dialog.mime_type,
+                segments: Vec::new(),
+                speed_history_kib: [0; SPEED_HISTORY_LEN],
+                speed_history_len: 0,
+                error: None,
+                checksum: ChecksumState {
+                    algorithm: alg,
+                    expected: expected_checksum,
+                    computed: None,
+                    verified: None,
+                },
+                created_at_ms: 0,
+                completed_at_ms: None,
+                queue_id,
+                priority: 0,
+                speed_limit_bps,
+                mirrors,
+                referer,
+                headers,
+            };
+            let snap = Arc::make_mut(&mut self.snapshot);
+            snap.downloads.insert(0, rec);
+            self.selected_id = Some(id);
+            self.sync_inspector_inputs();
+        }
+
+        let mut tx = tx;
+        self.advance_capture_queue(tx.as_deref_mut());
+        self.show_toast("Transfer queued", false, tx);
+    }
+
+    pub fn discard_capture_download(&mut self, tx: Option<&mut Tx>) {
+        let mut tx = tx;
+        self.advance_capture_queue(tx.as_deref_mut());
+        self.show_toast("Discarded captured download", false, tx);
+    }
+
+    pub fn discard_all_captures(&mut self, tx: Option<&mut Tx>) {
+        self.capture_dialog = None;
+        self.pending_captures.clear();
+        self.show_toast("Discarded all captured downloads", false, tx);
+    }
+
+    pub fn open_capture_in_browser(&mut self, tx: &mut Tx) {
+        if let Some(dialog) = &self.capture_dialog {
+            let raw_url = dialog.url.text.trim();
+            if let Ok(valid) = validate_download_url(raw_url) {
+                let _ = tx.open_url(valid.as_str());
+            }
+        }
+        self.advance_capture_queue(Some(tx));
     }
 
     pub fn handle_dropped_files(&mut self, paths: &[PathBuf], tx: &mut Tx) {

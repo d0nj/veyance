@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use rune::tray::{Tray, TrayEvent, TrayIcon, TrayItem, TraySpec};
 use rune::{App, AppSpec, KeyEvent, Titlebar, Tx};
-use veyance_core::{AddDownloadRequest, EngineHandle, validate_download_url};
+use veyance_core::{AddDownloadRequest, EngineEvent, EngineHandle, validate_download_url};
 
 use crate::state::{SCENES, VeyanceApp};
 use crate::theme::ThemeMode;
@@ -239,9 +239,14 @@ fn main() {
     let (engine, startup_error) = match EngineHandle::start(
         None,
         Arc::new(move |ev| {
+            let should_open = matches!(ev, EngineEvent::ConfirmCapture(_));
+            if should_open {
+                WINDOW_VISIBLE.store(true, Ordering::Relaxed);
+                handle_for_engine.open();
+            }
             handle_for_engine.update_if(move |s, tx| {
                 s.apply_engine_event(ev, Some(tx));
-                WINDOW_VISIBLE.load(Ordering::Relaxed)
+                should_open || WINDOW_VISIBLE.load(Ordering::Relaxed)
             });
         }),
     ) {

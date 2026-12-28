@@ -476,6 +476,9 @@ impl Coordinator {
                     if let Some(rc) = rpc_cmd {
                         match rc {
                             RpcCommand::AddDownload(req) => self.handle_command(Command::AddDownload(*req)).await,
+                            RpcCommand::ConfirmCapture(capture) => {
+                                (self.on_event)(EngineEvent::ConfirmCapture(capture));
+                            }
                             RpcCommand::Pause(id) => self.handle_command(Command::Pause(id)).await,
                             RpcCommand::Resume(id) => self.handle_command(Command::Resume(id)).await,
                             RpcCommand::Retry(id) => self.handle_command(Command::Retry(id)).await,

@@ -7,13 +7,18 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, watch};
 
+use crate::filename::validate_download_url;
 use crate::metrics::read_process_memory;
-use crate::model::{APP_VERSION, AddDownloadRequest, DownloadId, DownloadStatus, EngineSnapshot};
+use crate::model::{
+    APP_VERSION, AddDownloadRequest, CaptureConfirmation, DownloadId, DownloadStatus,
+    EngineSnapshot,
+};
 
 const MAX_REQUEST_BYTES: usize = 65_536;
 
 pub enum RpcCommand {
     AddDownload(Box<AddDownloadRequest>),
+    ConfirmCapture(Box<CaptureConfirmation>),
     Pause(DownloadId),
     Resume(DownloadId),
     Retry(DownloadId),
@@ -52,6 +57,12 @@ struct RpcAddPayload {
     headers: Vec<(String, String)>,
     #[serde(default)]
     expected_checksum: Option<String>,
+    #[serde(default)]
+    confirm: bool,
+    #[serde(default)]
+    size_bytes: Option<u64>,
+    #[serde(default)]
+    mime_type: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -238,6 +249,15 @@ async fn handle_connection(
         let parsed: Result<RpcAddPayload, _> = serde_json::from_slice(body);
         match parsed {
             Ok(p) => {
+                if validate_download_url(&p.url).is_err() {
+                    let _ = write_json_response(
+                        &mut stream,
+                        "400 Bad Request",
+                        r#"{"error":"invalid download url"}"#,
+                    )
+                    .await;
+                    return;
+                }
                 let req = AddDownloadRequest {
                     url: p.url,
                     save_dir: p.save_dir,
@@ -251,9 +271,28 @@ async fn handle_connection(
                     referer: p.referer,
                     headers: p.headers,
                 };
-                let _ = cmd_tx.send(RpcCommand::AddDownload(Box::new(req)));
-                let _ =
-                    write_json_response(&mut stream, "202 Accepted", r#"{"accepted":true}"#).await;
+                if p.confirm {
+                    let capture = CaptureConfirmation {
+                        request: req,
+                        size_bytes: p.size_bytes.filter(|&n| n > 0),
+                        mime_type: p
+                            .mime_type
+                            .map(|m| m.trim().to_owned())
+                            .filter(|m| !m.is_empty()),
+                    };
+                    let _ = cmd_tx.send(RpcCommand::ConfirmCapture(Box::new(capture)));
+                    let _ = write_json_response(
+                        &mut stream,
+                        "202 Accepted",
+                        r#"{"accepted":true,"confirming":true}"#,
+                    )
+                    .await;
+                } else {
+                    let _ = cmd_tx.send(RpcCommand::AddDownload(Box::new(req)));
+                    let _ =
+                        write_json_response(&mut stream, "202 Accepted", r#"{"accepted":true}"#)
+                            .await;
+                }
             }
             Err(_) => {
                 let _ = write_json_response(

@@ -116,6 +116,7 @@ ext.contextMenus.onClicked.addListener(async (info, tab) => {
       queue_id: queueId,
       referer,
       headers,
+      confirm: Boolean(settings.confirmBeforeDownload),
     });
     updateBadge();
   } catch {
@@ -166,6 +167,14 @@ ext.downloads.onCreated.addListener(async (item) => {
       storeId = undefined;
     }
   }
+  const sizeBytes =
+    typeof item.totalBytes === "number" && item.totalBytes > 0
+      ? item.totalBytes
+      : typeof item.fileSize === "number" && item.fileSize > 0
+        ? item.fileSize
+        : undefined;
+  const mimeType =
+    typeof item.mime === "string" && item.mime.trim() ? item.mime.trim() : undefined;
   const headers = await collectAuthHeaders(url, storeId, settings);
 
   try {
@@ -175,6 +184,9 @@ ext.downloads.onCreated.addListener(async (item) => {
       referer,
       queue_id: settings.defaultQueue,
       headers,
+      confirm: Boolean(settings.confirmBeforeDownload),
+      size_bytes: sizeBytes,
+      mime_type: mimeType,
     });
     await ext.downloads.cancel(item.id);
     await ext.downloads.erase({ id: item.id });

@@ -4,6 +4,7 @@ export const DEFAULT_SETTINGS = {
   serverUrl: "http://127.0.0.1:6890",
   token: "",
   intercept: true,
+  confirmBeforeDownload: true,
   forwardCookies: false,
   defaultQueue: "main",
   minSizeMb: 5,
@@ -91,6 +92,9 @@ export async function loadSettings() {
     ...DEFAULT_SETTINGS,
     ...stored,
     serverUrl: normalizeServerUrl(stored.serverUrl || DEFAULT_SETTINGS.serverUrl),
+    confirmBeforeDownload: Boolean(
+      stored.confirmBeforeDownload ?? DEFAULT_SETTINGS.confirmBeforeDownload,
+    ),
   };
 }
 
@@ -100,6 +104,9 @@ export async function saveSettings(next) {
     ...next,
     serverUrl: normalizeServerUrl(next.serverUrl || DEFAULT_SETTINGS.serverUrl),
     token: (next.token || "").trim(),
+    confirmBeforeDownload: Boolean(
+      next.confirmBeforeDownload ?? DEFAULT_SETTINGS.confirmBeforeDownload,
+    ),
     minSizeMb: Math.max(0, Number(next.minSizeMb) || 0),
     excludedDomains: (next.excludedDomains || "").trim(),
   };

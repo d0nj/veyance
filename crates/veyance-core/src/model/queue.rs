@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use super::{DEFAULT_QUEUE_ID, DownloadRecord, EngineConfig, NIGHT_QUEUE_ID};
+use super::{AddDownloadRequest, DEFAULT_QUEUE_ID, DownloadRecord, EngineConfig, NIGHT_QUEUE_ID};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum PostQueueAction {
@@ -156,8 +156,16 @@ pub struct EngineSnapshot {
 }
 
 #[derive(Debug, Clone)]
+pub struct CaptureConfirmation {
+    pub request: AddDownloadRequest,
+    pub size_bytes: Option<u64>,
+    pub mime_type: Option<String>,
+}
+
+#[derive(Debug, Clone)]
 pub enum EngineEvent {
     Snapshot(Arc<EngineSnapshot>),
     Notice(String),
     Error(String),
+    ConfirmCapture(Box<CaptureConfirmation>),
 }

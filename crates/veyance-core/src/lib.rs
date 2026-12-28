@@ -19,9 +19,9 @@ pub use filename::{
 };
 pub use metrics::read_process_memory;
 pub use model::{
-    APP_VERSION, AddDownloadRequest, ChecksumState, DEFAULT_QUEUE_ID, DownloadId, DownloadQueue,
-    DownloadRecord, DownloadStatus, EngineConfig, EngineEvent, EngineSnapshot, FileCategory,
-    GITHUB_REPO, NIGHT_QUEUE_ID, PostQueueAction, ProcessMemory, ProxyConfig, ProxyMode,
-    QueueSchedule, SPEED_HISTORY_LEN, SegmentProgress, SegmentStatus, UpdateState,
-    default_downloads_dir, default_queues, generate_rpc_token, redact_header_value,
+    APP_VERSION, AddDownloadRequest, CaptureConfirmation, ChecksumState, DEFAULT_QUEUE_ID,
+    DownloadId, DownloadQueue, DownloadRecord, DownloadStatus, EngineConfig, EngineEvent,
+    EngineSnapshot, FileCategory, GITHUB_REPO, NIGHT_QUEUE_ID, PostQueueAction, ProcessMemory,
+    ProxyConfig, ProxyMode, QueueSchedule, SPEED_HISTORY_LEN, SegmentProgress, SegmentStatus,
+    UpdateState, default_downloads_dir, default_queues, generate_rpc_token, redact_header_value,
 };

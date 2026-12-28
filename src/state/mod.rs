@@ -2,14 +2,16 @@ mod actions;
 mod keys;
 pub mod scenes;
 
+use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use rune::{TextEdit, Tx};
 use veyance_core::{
-    DEFAULT_QUEUE_ID, DownloadId, DownloadQueue, DownloadRecord, DownloadStatus, EngineConfig,
-    EngineHandle, EngineSnapshot, FileCategory, default_queues,
+    CaptureConfirmation, DEFAULT_QUEUE_ID, DownloadId, DownloadQueue, DownloadRecord,
+    DownloadStatus, EngineConfig, EngineHandle, EngineSnapshot, FileCategory, default_queues,
+    filename_from_url, sanitize_filename, validate_download_url,
 };
 
 use crate::theme::{MotionMode, ThemeMode};
@@ -147,6 +149,77 @@ impl AddUrlForm {
     }
 }
 
+pub struct CaptureDialogState {
+    pub url: TextEdit,
+    pub filename: TextEdit,
+    pub save_dir: PathBuf,
+    pub queue_id: String,
+    pub connections: u8,
+    pub speed_limit_mb: TextEdit,
+    pub size_bytes: Option<u64>,
+    pub mime_type: Option<String>,
+    pub referer: Option<String>,
+    pub headers: Vec<(String, String)>,
+    pub mirrors: Vec<String>,
+    pub expected_checksum: Option<String>,
+    pub error: Option<String>,
+}
+
+impl CaptureDialogState {
+    pub fn from_capture(
+        capture: CaptureConfirmation,
+        default_dir: PathBuf,
+        default_connections: u8,
+    ) -> Self {
+        let req = capture.request;
+        let initial_filename = req
+            .filename_override
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| {
+                validate_download_url(&req.url)
+                    .ok()
+                    .and_then(|u| filename_from_url(&u))
+            })
+            .map(|s| sanitize_filename(&s))
+            .unwrap_or_default();
+        let save_dir = req.save_dir.unwrap_or(default_dir);
+        let queue_id = req
+            .queue_id
+            .filter(|q| !q.trim().is_empty())
+            .unwrap_or_else(|| String::from(DEFAULT_QUEUE_ID));
+        let connections = req
+            .max_connections
+            .unwrap_or(default_connections)
+            .clamp(1, 16);
+        let speed_text = req
+            .speed_limit_bps
+            .map(|bps| {
+                let mb = bps as f64 / (1024.0 * 1024.0);
+                if (mb - mb.round()).abs() < 0.05 {
+                    format!("{}", mb.round() as u64)
+                } else {
+                    format!("{mb:.1}")
+                }
+            })
+            .unwrap_or_default();
+        Self {
+            url: TextEdit::new(req.url),
+            filename: TextEdit::new(initial_filename),
+            save_dir,
+            queue_id,
+            connections,
+            speed_limit_mb: TextEdit::new(speed_text),
+            size_bytes: capture.size_bytes,
+            mime_type: capture.mime_type,
+            referer: req.referer,
+            headers: req.headers,
+            mirrors: req.mirrors,
+            expected_checksum: req.expected_checksum,
+            error: None,
+        }
+    }
+}
+
 pub struct SettingsForm {
     pub user_agent: TextEdit,
     pub speed_limit_mb: TextEdit,
@@ -207,6 +280,8 @@ pub struct VeyanceApp {
     pub motion_mode: MotionMode,
     pub toast: Option<ToastNotice>,
     pub confirm_delete: Option<(DownloadId, bool)>,
+    pub capture_dialog: Option<CaptureDialogState>,
+    pub pending_captures: VecDeque<CaptureConfirmation>,
     pub(crate) next_preview_id: DownloadId,
 }
 
@@ -262,6 +337,8 @@ impl VeyanceApp {
             motion_mode,
             toast: None,
             confirm_delete: None,
+            capture_dialog: None,
+            pending_captures: VecDeque::new(),
             next_preview_id: 1000,
         }
     }
