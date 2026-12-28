@@ -5,7 +5,7 @@ use veyance_core::{APP_VERSION, GITHUB_REPO, ProxyMode, UpdateState};
 use crate::format::{format_percent, format_ram_mb, proxy_mode_from_index, proxy_mode_index};
 use crate::icons;
 use crate::state::VeyanceApp;
-use crate::theme::{ThemeMode, VeyanceTheme};
+use crate::theme::{MotionMode, ThemeMode, VeyanceTheme};
 use crate::ui::controls::{machined_segment, machined_switch, plate_btn, primary_btn, spec_chip};
 use crate::ui::settings::setting_row;
 
@@ -224,6 +224,12 @@ pub(super) fn rpc_section(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
 
 pub(super) fn behavior_section(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
     let cfg = &app.snapshot.config;
+    let motion_desc = match app.motion_mode {
+        MotionMode::System if theme.system_reduced_motion => "Following system preference (active)",
+        MotionMode::System => "Follows system animation preference",
+        MotionMode::Reduced => "Disables scaling, transitions, and scroll glide",
+        MotionMode::Full => "Keeps transitions and press feedback enabled",
+    };
 
     col()
         .w_full()
@@ -273,6 +279,20 @@ pub(super) fn behavior_section(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
                 theme,
                 |s: &mut VeyanceApp, idx, tx| {
                     s.set_theme_mode(ThemeMode::from_index(idx), tx);
+                },
+            ),
+            theme,
+        ))
+        .child(setting_row(
+            "Reduce motion",
+            Some(motion_desc),
+            machined_segment(
+                "settings-motion-mode",
+                &[("System", None), ("On", None), ("Off", None)],
+                Some(app.motion_mode.index()),
+                theme,
+                |s: &mut VeyanceApp, idx, _| {
+                    s.set_motion_mode(MotionMode::from_index(idx));
                 },
             ),
             theme,

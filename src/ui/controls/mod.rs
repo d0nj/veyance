@@ -40,9 +40,11 @@ pub fn primary_btn(
         .gap(6.0)
         .fill(theme.accent)
         .hover_fill(theme.accent_hover)
-        .press_scale(0.985)
         .cursor(Cursor::Pointer)
         .on_press(on_press);
+    if !theme.reduced_motion {
+        r = r.press_scale(0.985);
+    }
     if let Some(ic) = glyph {
         r = r.child(icon(ic, 14.0).color(theme.accent_ink));
     }
@@ -88,9 +90,11 @@ pub fn plate_btn(
             theme.control_hover
         })
         .border(1.0, border)
-        .press_scale(0.985)
         .cursor(Cursor::Pointer)
         .on_press(on_press);
+    if !theme.reduced_motion {
+        r = r.press_scale(0.985);
+    }
     if let Some(ic) = glyph {
         r = r.child(icon(ic, 13.5).color(fg));
     }
@@ -108,7 +112,7 @@ pub fn danger_btn(
     theme: &VeyanceTheme,
     on_press: impl Fn(&mut VeyanceApp, &mut Tx) + 'static,
 ) -> El {
-    row()
+    let mut r = row()
         .key(key.into())
         .h(height)
         .px(10.0)
@@ -117,14 +121,16 @@ pub fn danger_btn(
         .fill(theme.failed_soft)
         .hover_fill(theme.failed.alpha(0.24))
         .border(1.0, theme.failed.alpha(0.45))
-        .press_scale(0.985)
         .cursor(Cursor::Pointer)
-        .on_press(on_press)
-        .child(
-            text(label.into())
-                .font(TextStyle::new(12.0, 600.0).lh(15.0))
-                .color(theme.failed),
-        )
+        .on_press(on_press);
+    if !theme.reduced_motion {
+        r = r.press_scale(0.985);
+    }
+    r.child(
+        text(label.into())
+            .font(TextStyle::new(12.0, 600.0).lh(15.0))
+            .color(theme.failed),
+    )
 }
 
 pub fn ghost_icon_btn(
@@ -156,17 +162,20 @@ pub fn ghost_icon_btn(
         theme.control_bg
     };
 
-    el().key(key.into())
+    let mut btn = el()
+        .key(key.into())
         .size(28.0, 28.0)
         .radius(4.0)
         .center()
         .fill(bg)
         .hover_fill(hover)
-        .press_scale(0.96)
         .cursor(Cursor::Pointer)
         .help(help)
-        .on_press(on_press)
-        .child(icon(glyph, 15.0).color(fg))
+        .on_press(on_press);
+    if !theme.reduced_motion {
+        btn = btn.press_scale(0.96);
+    }
+    btn.child(icon(glyph, 15.0).color(fg))
 }
 
 pub fn status_tag(status: DownloadStatus, theme: &VeyanceTheme) -> El {

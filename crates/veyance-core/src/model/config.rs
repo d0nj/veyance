@@ -34,6 +34,10 @@ fn default_theme_mode() -> String {
     String::from("system")
 }
 
+fn default_motion_mode() -> String {
+    String::from("system")
+}
+
 fn default_true() -> bool {
     true
 }
@@ -91,6 +95,8 @@ pub struct EngineConfig {
     pub rpc_token: String,
     #[serde(default = "default_theme_mode")]
     pub theme_mode: String,
+    #[serde(default = "default_motion_mode")]
+    pub motion_mode: String,
     #[serde(default = "default_true")]
     pub auto_check_updates: bool,
 }
@@ -114,6 +120,7 @@ impl Default for EngineConfig {
             rpc_port: default_rpc_port(),
             rpc_token: generate_rpc_token(),
             theme_mode: default_theme_mode(),
+            motion_mode: default_motion_mode(),
             auto_check_updates: true,
         }
     }
@@ -142,6 +149,9 @@ impl EngineConfig {
         }
         if !matches!(self.theme_mode.as_str(), "system" | "light" | "dark") {
             self.theme_mode = default_theme_mode();
+        }
+        if !matches!(self.motion_mode.as_str(), "system" | "reduced" | "full") {
+            self.motion_mode = default_motion_mode();
         }
         self
     }

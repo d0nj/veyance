@@ -10,7 +10,7 @@ pub mod toolbar;
 
 use std::rc::Rc;
 
-use rune::{Cx, El, TextStyle, Tx, col, el, icon, row, text};
+use rune::{Anim, Cx, El, Spring, TextStyle, Tx, col, el, icon, row, text};
 use rune_kit::root;
 use veyance_core::UpdateState;
 
@@ -22,7 +22,14 @@ use crate::ui::controls::{ghost_icon_btn, plate_btn, primary_btn};
 
 pub fn view(app: &VeyanceApp, cx: &mut Cx<VeyanceApp>) -> El {
     let dark = app.theme_mode.is_dark(cx.system_dark());
-    let theme = Rc::new(VeyanceTheme::build(dark));
+    let system_reduced_motion = cx.system_reduced_motion();
+    let reduced_motion = app.motion_mode.is_reduced(system_reduced_motion);
+    cx.reduced_motion(reduced_motion);
+    let theme = Rc::new(VeyanceTheme::build(
+        dark,
+        reduced_motion,
+        system_reduced_motion,
+    ));
     cx.caption_color(theme.titlebar_fg);
 
     let insets = cx.chrome_insets();
@@ -288,7 +295,7 @@ pub fn view(app: &VeyanceApp, cx: &mut Cx<VeyanceApp>) -> El {
         .child(sidebar::sidebar(app, &theme))
         .child(center);
 
-    let body = col()
+    let mut body = col()
         .key("veyance-root")
         .w_full()
         .h_full()
@@ -296,6 +303,11 @@ pub fn view(app: &VeyanceApp, cx: &mut Cx<VeyanceApp>) -> El {
         .on_drop_files(|s: &mut VeyanceApp, paths, tx| s.handle_dropped_files(paths, tx))
         .child(workspace)
         .child(status_bar::status_bar(app, &theme));
+    if reduced_motion {
+        body = body
+            .hover_motion_within(Anim::INSTANT, Anim::INSTANT)
+            .motion(Spring::NONE);
+    }
 
     let mut overlays = Vec::new();
     if let Some(toast) = &app.toast {
@@ -325,6 +337,11 @@ pub fn view(app: &VeyanceApp, cx: &mut Cx<VeyanceApp>) -> El {
                 .radius(4.0)
                 .fill(theme.well_bg)
                 .border(1.0, border)
+                .motion(if reduced_motion {
+                    Spring::NONE
+                } else {
+                    Spring::new(0.18, 0.0)
+                })
                 .child(icon(glyph, 14.0).color(if toast.is_error {
                     theme.failed
                 } else {

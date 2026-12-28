@@ -12,7 +12,7 @@ use veyance_core::{
     EngineHandle, EngineSnapshot, FileCategory, default_queues,
 };
 
-use crate::theme::ThemeMode;
+use crate::theme::{MotionMode, ThemeMode};
 
 pub use scenes::SCENES;
 
@@ -204,6 +204,7 @@ pub struct VeyanceApp {
     pub clipboard_detected_url: Option<String>,
     pub last_clipboard_seen: String,
     pub theme_mode: ThemeMode,
+    pub motion_mode: MotionMode,
     pub toast: Option<ToastNotice>,
     pub confirm_delete: Option<(DownloadId, bool)>,
     pub(crate) next_preview_id: DownloadId,
@@ -233,6 +234,7 @@ impl VeyanceApp {
         );
         let settings_form = SettingsForm::from_config(&snapshot.config);
         let theme_mode = ThemeMode::parse(&snapshot.config.theme_mode);
+        let motion_mode = MotionMode::parse(&snapshot.config.motion_mode);
         let initial_sha = selected_id
             .and_then(|id| snapshot.downloads.iter().find(|r| r.id == id))
             .and_then(|r| r.checksum.expected.clone())
@@ -257,6 +259,7 @@ impl VeyanceApp {
             clipboard_detected_url: None,
             last_clipboard_seen: String::new(),
             theme_mode,
+            motion_mode,
             toast: None,
             confirm_delete: None,
             next_preview_id: 1000,

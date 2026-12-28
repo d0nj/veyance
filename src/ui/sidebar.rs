@@ -1,4 +1,4 @@
-use rune::{Color, Cursor, El, Icon, ScrollSpec, TextStyle, col, el, icon, row, text};
+use rune::{Color, Cursor, El, Icon, ScrollSpec, Spring, TextStyle, col, el, icon, row, text};
 use veyance_core::{DEFAULT_QUEUE_ID, FileCategory, NIGHT_QUEUE_ID};
 
 use crate::icons;
@@ -374,6 +374,11 @@ pub fn sidebar(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
         .h_full()
         .fill(theme.rail_bg)
         .border_sides([0.0, 1.0, 0.0, 0.0], theme.rail_border)
+        .motion(if theme.reduced_motion {
+            Spring::NONE
+        } else {
+            Spring::new(0.22, 0.0)
+        })
         .child(header)
         .child(nav_body)
         .child(footer)

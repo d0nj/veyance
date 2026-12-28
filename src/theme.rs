@@ -1,4 +1,4 @@
-use rune::{Color, ColorScheme, oklch};
+use rune::{Anim, Color, ColorScheme, Spring, oklch};
 use rune_kit::{Kit, PaletteSeed};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -59,6 +59,56 @@ impl ThemeMode {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum MotionMode {
+    #[default]
+    System,
+    Reduced,
+    Full,
+}
+
+impl MotionMode {
+    pub fn is_reduced(self, system_reduced: bool) -> bool {
+        match self {
+            Self::System => system_reduced,
+            Self::Reduced => true,
+            Self::Full => false,
+        }
+    }
+
+    pub fn index(self) -> usize {
+        match self {
+            Self::System => 0,
+            Self::Reduced => 1,
+            Self::Full => 2,
+        }
+    }
+
+    pub fn from_index(idx: usize) -> Self {
+        match idx {
+            1 => Self::Reduced,
+            2 => Self::Full,
+            _ => Self::System,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::System => "system",
+            Self::Reduced => "reduced",
+            Self::Full => "full",
+        }
+    }
+
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "reduced" => Self::Reduced,
+            "full" => Self::Full,
+            _ => Self::System,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct SidebarMetrics {
     pub pad: f32,
@@ -114,6 +164,8 @@ impl SidebarMetrics {
 
 pub struct VeyanceTheme {
     pub kit: Kit,
+    pub reduced_motion: bool,
+    pub system_reduced_motion: bool,
     pub rail_bg: Color,
     pub rail_fg: Color,
     pub rail_fg_muted: Color,
@@ -160,7 +212,7 @@ pub struct VeyanceTheme {
 }
 
 impl VeyanceTheme {
-    pub fn build(dark: bool) -> Self {
+    pub fn build(dark: bool, reduced_motion: bool, system_reduced_motion: bool) -> Self {
         if dark {
             let rail_bg = oklch(0.135, 0.011, 56.0);
             let deck_bg = oklch(0.168, 0.009, 60.0);
@@ -182,13 +234,22 @@ impl VeyanceTheme {
             let failed = oklch(0.645, 0.195, 22.0);
             let queued = oklch(0.640, 0.014, 68.0);
             let steel = oklch(0.710, 0.115, 238.0);
-            let kit = Kit::from_palette(PaletteSeed {
+            let mut kit = Kit::from_palette(PaletteSeed {
                 bg: deck_bg,
                 fg,
                 accent,
             });
+            if reduced_motion {
+                kit.motion.control = Spring::NONE;
+                kit.motion.overlay = Spring::NONE;
+                kit.motion.disclosure = Spring::NONE;
+                kit.motion.hover = Some((Anim::INSTANT, Anim::INSTANT));
+                kit.motion.press = Some((Anim::INSTANT, Anim::INSTANT));
+            }
             Self {
                 kit,
+                reduced_motion,
+                system_reduced_motion,
                 rail_bg,
                 rail_fg: fg,
                 rail_fg_muted: fg_muted,
@@ -254,13 +315,22 @@ impl VeyanceTheme {
             let failed = oklch(0.525, 0.205, 22.0);
             let queued = oklch(0.475, 0.014, 64.0);
             let steel = oklch(0.480, 0.128, 238.0);
-            let kit = Kit::from_palette(PaletteSeed {
+            let mut kit = Kit::from_palette(PaletteSeed {
                 bg: deck_bg,
                 fg,
                 accent,
             });
+            if reduced_motion {
+                kit.motion.control = Spring::NONE;
+                kit.motion.overlay = Spring::NONE;
+                kit.motion.disclosure = Spring::NONE;
+                kit.motion.hover = Some((Anim::INSTANT, Anim::INSTANT));
+                kit.motion.press = Some((Anim::INSTANT, Anim::INSTANT));
+            }
             Self {
                 kit,
+                reduced_motion,
+                system_reduced_motion,
                 rail_bg,
                 rail_fg: fg,
                 rail_fg_muted: fg_muted,

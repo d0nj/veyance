@@ -11,7 +11,7 @@ use veyance_core::{
 };
 
 use crate::state::{AddTab, NavView, SettingsForm, VeyanceApp};
-use crate::theme::ThemeMode;
+use crate::theme::{MotionMode, ThemeMode};
 
 const MAX_IMPORT_BYTES: u64 = 2 * 1024 * 1024;
 
@@ -573,10 +573,14 @@ impl VeyanceApp {
                     || prev_cfg.global_speed_limit_bps != snap.config.global_speed_limit_bps
                     || prev_cfg.proxy.url != snap.config.proxy.url
                     || prev_cfg.proxy.username != snap.config.proxy.username;
+                let motion_changed = prev_cfg.motion_mode != snap.config.motion_mode;
                 let prev_sel = self.selected_id;
                 self.snapshot = snap;
                 if config_changed {
                     self.settings_form = SettingsForm::from_config(&self.snapshot.config);
+                }
+                if motion_changed {
+                    self.motion_mode = MotionMode::parse(&self.snapshot.config.motion_mode);
                 }
                 if let Some(sel) = self.selected_id {
                     if !self.snapshot.downloads.iter().any(|r| r.id == sel) {
@@ -965,6 +969,13 @@ impl VeyanceApp {
         tx.set_color_scheme(mode.color_scheme());
         let mut cfg = self.snapshot.config.clone();
         cfg.theme_mode = String::from(mode.as_str());
+        self.update_config(cfg);
+    }
+
+    pub fn set_motion_mode(&mut self, mode: MotionMode) {
+        self.motion_mode = mode;
+        let mut cfg = self.snapshot.config.clone();
+        cfg.motion_mode = String::from(mode.as_str());
         self.update_config(cfg);
     }
 

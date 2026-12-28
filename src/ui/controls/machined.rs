@@ -1,4 +1,4 @@
-use rune::{Color, Cursor, El, Icon, TextStyle, Tx, el, icon, row, text};
+use rune::{Color, Cursor, El, Icon, Spring, TextStyle, Tx, el, icon, row, text};
 
 use crate::state::VeyanceApp;
 use crate::theme::VeyanceTheme;
@@ -31,17 +31,24 @@ pub fn machined_switch(
         theme.fg_faint.alpha(0.7)
     };
 
+    let key_str = key.into();
     let thumb = el()
+        .key(format!("{key_str}-thumb"))
         .size(16.0, 14.0)
         .radius(2.0)
         .center()
         .fill(thumb_bg)
+        .motion(if theme.reduced_motion {
+            Spring::NONE
+        } else {
+            Spring::new(0.16, 0.0)
+        })
         .child(el().size(2.0, 6.0).radius(1.0).fill(grip_color));
 
     let spacer = el().grow(1.0).h_full();
 
     let mut track = row()
-        .key(key.into())
+        .key(key_str)
         .size(40.0, 20.0)
         .padding(2.0)
         .radius(3.0)
@@ -53,12 +60,14 @@ pub fn machined_switch(
             theme.control_bg
         })
         .border(1.0, track_border)
-        .press_scale(0.96)
         .cursor(Cursor::Pointer)
         .focusable(true)
         .role("switch")
         .label(label.into())
         .on_press(on_toggle);
+    if !theme.reduced_motion {
+        track = track.press_scale(0.96);
+    }
 
     if checked {
         track = track.child(spacer).child(thumb);
@@ -107,6 +116,11 @@ pub fn machined_segment(
                 theme.plate_bg
             } else {
                 theme.control_bg
+            })
+            .motion(if theme.reduced_motion {
+                Spring::NONE
+            } else {
+                Spring::new(0.16, 0.0)
             })
             .cursor(Cursor::Pointer)
             .on_press(move |s: &mut VeyanceApp, tx: &mut Tx| handler(s, idx, tx));
