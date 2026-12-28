@@ -1,6 +1,6 @@
 [package]
 name = "veyance-win-install"
-version.workspace = true
+version = "0.1.0"
 edition.workspace = true
 
 [target.'cfg(windows)'.dependencies]
