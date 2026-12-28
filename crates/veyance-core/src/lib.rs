@@ -13,9 +13,9 @@ pub mod worker;
 
 pub use engine::EngineHandle;
 pub use filename::{
-    MAX_BULK_URLS, PathRegistry, classify_file, expand_url_pattern, extract_urls_from_text,
-    filename_from_url, parse_content_disposition, part_path_for, sanitize_filename,
-    unique_destination, validate_download_url,
+    MAX_BULK_URLS, ParsedCurl, PathRegistry, classify_file, expand_url_pattern,
+    extract_urls_from_text, filename_from_url, parse_content_disposition, parse_curl_command,
+    part_path_for, sanitize_filename, unique_destination, validate_download_url,
 };
 pub use metrics::read_process_memory;
 pub use model::{

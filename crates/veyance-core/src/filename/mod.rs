@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 pub use crate::model::MAX_BULK_URLS;
-pub use pattern::{expand_url_pattern, extract_urls_from_text, validate_download_url};
+pub use pattern::{
+    ParsedCurl, expand_url_pattern, extract_urls_from_text, parse_curl_command,
+    validate_download_url,
+};
 pub use sanitize::{
     filename_from_url, parse_content_disposition, percent_decode_str, sanitize_filename,
 };

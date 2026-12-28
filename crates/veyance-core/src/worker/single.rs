@@ -7,7 +7,7 @@ use reqwest::{Client, StatusCode};
 
 use crate::disk::{CoalescingWriter, PositionalFile};
 use crate::limiter::RateLimiter;
-use crate::probe::apply_custom_headers;
+use crate::probe::apply_custom_headers_for_url;
 
 use super::{
     ActiveTransfer, MAX_CHUNK_SLICE, TransferUpdate, WorkerExit, backoff_retry, wait_cancelled,
@@ -15,6 +15,7 @@ use super::{
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_single_stream(
+    origin_url: &str,
     url: &str,
     referer: Option<&str>,
     headers: &[(String, String)],
@@ -42,7 +43,7 @@ pub(crate) async fn run_single_stream(
 
         active.active_connections.store(1, Ordering::Relaxed);
 
-        let req = apply_custom_headers(client.get(url), referer, headers);
+        let req = apply_custom_headers_for_url(client.get(url), origin_url, url, referer, headers);
         let resp_res = tokio::select! {
             res = req.send() => res,
             _ = wait_cancelled(&mut cancel_rx) => {

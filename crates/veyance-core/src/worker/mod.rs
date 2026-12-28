@@ -472,6 +472,7 @@ pub async fn run_transfer(
             let can_refresh_redirect = !has_reprobed && target_url != record.url;
 
             let outcome = segmented::run_segmented(
+                &record.url,
                 &target_url,
                 if_range,
                 referer.as_deref(),
@@ -596,6 +597,7 @@ pub async fn run_transfer(
             let _ = tokio::task::spawn_blocking(move || trunc_file.set_len(0)).await;
 
             let outcome = single::run_single_stream(
+                &record.url,
                 &target_url,
                 referer.as_deref(),
                 &headers,

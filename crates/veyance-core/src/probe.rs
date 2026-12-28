@@ -6,6 +6,7 @@ use reqwest::header::{
 };
 use reqwest::{Client, RequestBuilder, Response, StatusCode};
 use tokio::sync::watch;
+use url::Url;
 
 use crate::filename::parse_content_disposition;
 
@@ -20,11 +21,33 @@ pub struct ProbeInfo {
     pub suggested_filename: Option<String>,
 }
 
-pub fn apply_custom_headers(
+fn hosts_relation(origin_url: &str, target_url: &str) -> (bool, bool) {
+    let Ok(origin) = Url::parse(origin_url) else {
+        return (false, false);
+    };
+    let Ok(target) = Url::parse(target_url) else {
+        return (false, false);
+    };
+    let (Some(oh), Some(th)) = (origin.host_str(), target.host_str()) else {
+        return (false, false);
+    };
+    let oh_low = oh.to_ascii_lowercase();
+    let th_low = th.to_ascii_lowercase();
+    if oh_low == th_low {
+        return (true, true);
+    }
+    let same_cookie_domain = th_low.ends_with(&format!(".{oh_low}"));
+    (false, same_cookie_domain)
+}
+
+pub fn apply_custom_headers_for_url(
     mut req: RequestBuilder,
+    origin_url: &str,
+    target_url: &str,
     referer: Option<&str>,
     headers: &[(String, String)],
 ) -> RequestBuilder {
+    let (exact_host, same_cookie_domain) = hosts_relation(origin_url, target_url);
     if let Some(ref_val) = referer
         && !ref_val.trim().is_empty()
         && let Ok(val) = HeaderValue::from_str(ref_val.trim())
@@ -32,8 +55,20 @@ pub fn apply_custom_headers(
         req = req.header(REFERER, val);
     }
     for (k, v) in headers {
+        let key_trim = k.trim();
+        let lower = key_trim.to_ascii_lowercase();
+        if matches!(
+            lower.as_str(),
+            "authorization" | "proxy-authorization" | "x-api-key"
+        ) && !exact_host
+        {
+            continue;
+        }
+        if lower == "cookie" && !same_cookie_domain {
+            continue;
+        }
         if let (Ok(name), Ok(val)) = (
-            HeaderName::from_bytes(k.trim().as_bytes()),
+            HeaderName::from_bytes(key_trim.as_bytes()),
             HeaderValue::from_str(v.trim()),
         ) {
             req = req.header(name, val);
@@ -89,7 +124,7 @@ async fn probe_once(
 ) -> Result<ProbeInfo, ProbeFailure> {
     let mut head_fallback_info: Option<ProbeInfo> = None;
 
-    let head_req = apply_custom_headers(client.head(url), referer, headers);
+    let head_req = apply_custom_headers_for_url(client.head(url), url, url, referer, headers);
     let head_res = tokio::select! {
         res = head_req.send() => Some(res),
         _ = wait_cancelled(cancel_rx) => None,
@@ -123,8 +158,13 @@ async fn probe_once(
         }
     }
 
-    let get_req =
-        apply_custom_headers(client.get(url).header(RANGE, "bytes=0-0"), referer, headers);
+    let get_req = apply_custom_headers_for_url(
+        client.get(url).header(RANGE, "bytes=0-0"),
+        url,
+        url,
+        referer,
+        headers,
+    );
     let get_res = tokio::select! {
         res = get_req.send() => Some(res),
         _ = wait_cancelled(cancel_rx) => None,

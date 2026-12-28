@@ -204,3 +204,198 @@ fn parse_range_spec(spec: &str) -> Option<Vec<String>> {
 
     None
 }
+
+#[derive(Debug, Clone)]
+pub struct ParsedCurl {
+    pub url: String,
+    pub referer: Option<String>,
+    pub headers: Vec<(String, String)>,
+}
+
+fn tokenize_curl(input: &str) -> Vec<String> {
+    let mut normalized = String::with_capacity(input.len());
+    let chars: Vec<char> = input.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if (c == '\\' || c == '^') && i + 1 < chars.len() {
+            if chars[i + 1] == '\n' {
+                i += 2;
+                continue;
+            }
+            if chars[i + 1] == '\r' && i + 2 < chars.len() && chars[i + 2] == '\n' {
+                i += 3;
+                continue;
+            }
+        }
+        normalized.push(c);
+        i += 1;
+    }
+
+    let mut tokens = Vec::new();
+    let mut cur = String::new();
+    let mut in_single = false;
+    let mut in_double = false;
+    let mut has_token = false;
+    let bytes: Vec<char> = normalized.chars().collect();
+    let mut idx = 0;
+
+    while idx < bytes.len() {
+        let c = bytes[idx];
+        if in_single {
+            if c == '\'' {
+                in_single = false;
+            } else {
+                cur.push(c);
+            }
+            idx += 1;
+            continue;
+        }
+        if in_double {
+            if c == '"' {
+                in_double = false;
+                idx += 1;
+                continue;
+            }
+            if (c == '\\' || c == '^') && idx + 1 < bytes.len() {
+                let next = bytes[idx + 1];
+                if matches!(next, '"' | '\\' | '$' | '^' | '%') {
+                    cur.push(next);
+                    idx += 2;
+                    continue;
+                }
+            }
+            cur.push(c);
+            idx += 1;
+            continue;
+        }
+
+        if c.is_whitespace() {
+            if has_token {
+                tokens.push(std::mem::take(&mut cur));
+                has_token = false;
+            }
+            idx += 1;
+            continue;
+        }
+        if c == '$' && idx + 1 < bytes.len() && bytes[idx + 1] == '\'' {
+            in_single = true;
+            has_token = true;
+            idx += 2;
+            continue;
+        }
+        if c == '\'' {
+            in_single = true;
+            has_token = true;
+            idx += 1;
+            continue;
+        }
+        if c == '"' {
+            in_double = true;
+            has_token = true;
+            idx += 1;
+            continue;
+        }
+        if (c == '\\' || c == '^') && idx + 1 < bytes.len() {
+            cur.push(bytes[idx + 1]);
+            has_token = true;
+            idx += 2;
+            continue;
+        }
+        cur.push(c);
+        has_token = true;
+        idx += 1;
+    }
+    if has_token {
+        tokens.push(cur);
+    }
+    tokens
+}
+
+pub fn parse_curl_command(raw: &str) -> Option<ParsedCurl> {
+    let trimmed = raw.trim();
+    let tokens = tokenize_curl(trimmed);
+    let first = tokens.first()?.to_ascii_lowercase();
+    if first != "curl" && first != "curl.exe" {
+        return None;
+    }
+
+    let mut url: Option<String> = None;
+    let mut referer: Option<String> = None;
+    let mut headers: Vec<(String, String)> = Vec::new();
+    let mut i = 1;
+
+    while i < tokens.len() {
+        let tok = tokens[i].as_str();
+        match tok {
+            "-H" | "--header" => {
+                if let Some(val) = tokens.get(i + 1)
+                    && let Some((k, v)) = val.split_once(':')
+                {
+                    let key = k.trim();
+                    let val = v.trim();
+                    if !key.is_empty() && !val.is_empty() {
+                        if key.eq_ignore_ascii_case("referer") {
+                            referer = Some(val.to_owned());
+                        } else {
+                            headers.push((key.to_owned(), val.to_owned()));
+                        }
+                    }
+                }
+                i += 2;
+            }
+            "-b" | "--cookie" => {
+                if let Some(val) = tokens.get(i + 1) {
+                    let trimmed_val = val.trim();
+                    if !trimmed_val.is_empty() {
+                        headers.push((String::from("Cookie"), trimmed_val.to_owned()));
+                    }
+                }
+                i += 2;
+            }
+            "-A" | "--user-agent" => {
+                if let Some(val) = tokens.get(i + 1) {
+                    let trimmed_val = val.trim();
+                    if !trimmed_val.is_empty() {
+                        headers.push((String::from("User-Agent"), trimmed_val.to_owned()));
+                    }
+                }
+                i += 2;
+            }
+            "-e" | "--referer" => {
+                if let Some(val) = tokens.get(i + 1) {
+                    let trimmed_val = val.trim();
+                    if !trimmed_val.is_empty() {
+                        referer = Some(trimmed_val.to_owned());
+                    }
+                }
+                i += 2;
+            }
+            "--url" => {
+                if let Some(val) = tokens.get(i + 1)
+                    && validate_download_url(val).is_ok()
+                {
+                    url = Some(val.clone());
+                }
+                i += 2;
+            }
+            "-X" | "--request" | "-d" | "--data" | "--data-raw" | "--data-binary" | "-o"
+            | "--output" | "-u" | "--user" | "-x" | "--proxy" => {
+                i += 2;
+            }
+            _ => {
+                if !tok.starts_with('-') && url.is_none() && validate_download_url(tok).is_ok() {
+                    url = Some(tok.to_owned());
+                }
+                i += 1;
+            }
+        }
+    }
+
+    let url = url?;
+    Some(ParsedCurl {
+        url,
+        referer,
+        headers,
+    })
+}

@@ -10,7 +10,7 @@ use tokio::sync::{Notify, watch};
 use crate::disk::{CoalescingWriter, PositionalFile};
 use crate::limiter::RateLimiter;
 use crate::model::{SegmentProgress, SegmentStatus};
-use crate::probe::{apply_custom_headers, parse_content_range};
+use crate::probe::{apply_custom_headers_for_url, parse_content_range};
 
 use super::{
     ActiveTransfer, LiveSegment, MAX_CHUNK_SLICE, WorkerExit, backoff_retry, pick_source_url,
@@ -73,6 +73,7 @@ pub fn build_initial_segments(
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn run_segmented(
+    origin_url: &str,
     primary_url: &str,
     if_range: Option<String>,
     referer: Option<&str>,
@@ -105,6 +106,7 @@ pub(crate) async fn run_segmented(
 
     let mut handles = Vec::with_capacity(worker_count);
     for _ in 0..worker_count {
+        let origin_url = origin_url.to_string();
         let primary_url = primary_url.to_string();
         let if_range = if_range.clone();
         let referer = referer.map(str::to_string);
@@ -122,6 +124,7 @@ pub(crate) async fn run_segmented(
 
         handles.push(tokio::spawn(async move {
             segment_worker_loop(
+                origin_url,
                 primary_url,
                 if_range,
                 referer,
@@ -169,6 +172,7 @@ pub(crate) async fn run_segmented(
 
 #[allow(clippy::too_many_arguments)]
 async fn segment_worker_loop(
+    origin_url: String,
     primary_url: String,
     if_range: Option<String>,
     referer: Option<String>,
@@ -209,6 +213,7 @@ async fn segment_worker_loop(
 
         active.active_connections.fetch_add(1, Ordering::Relaxed);
         let seg_result = execute_segment(
+            &origin_url,
             &primary_url,
             if_range.as_deref(),
             referer.as_deref(),
@@ -380,6 +385,7 @@ fn set_segment_status(
 
 #[allow(clippy::too_many_arguments)]
 async fn execute_segment(
+    origin_url: &str,
     primary_url: &str,
     if_range: Option<&str>,
     referer: Option<&str>,
@@ -416,10 +422,12 @@ async fn execute_segment(
             pick_source_url(primary_url, active, lease.seg_id, failover_step);
         lease.mirror_idx.store(mirror_idx, Ordering::Relaxed);
 
-        let mut req = apply_custom_headers(
+        let mut req = apply_custom_headers_for_url(
             client
                 .get(&req_url)
                 .header(RANGE, format!("bytes={cur}-{end}")),
+            origin_url,
+            &req_url,
             referer,
             headers,
         );
