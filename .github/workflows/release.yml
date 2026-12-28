@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  build-windows:
+    name: Build Windows (${{ matrix.arch }})
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            target: x86_64-pc-windows-msvc
+          - arch: arm64
+            target: aarch64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-win-${{ matrix.arch }}-v1
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Package application and custom installer
+        shell: pwsh
+        env:
+          VEYANCE_GITHUB_REPO: ${{ github.repository }}
+        run: |
+          ./scripts/package.ps1 `
+            -Target ${{ matrix.target }} `
+            -Arch ${{ matrix.arch }} `
+            -OutDir dist `
+            -Profile release
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: veyance-windows-${{ matrix.arch }}
+          path: |
+            dist/veyance-*-windows-${{ matrix.arch }}-setup.exe
+            dist/veyance-*-windows-${{ matrix.arch }}-portable.zip
+            dist/veyance-*-windows-${{ matrix.arch }}.tar.zst
+            dist/SHA256SUMS-${{ matrix.arch }}.txt
+          retention-days: 7
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release Assets
+    needs: [release-please, build-windows]
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: veyance-windows-*
+          path: artifacts
+          merge-multiple: true
+          digest-mismatch: error
+
+      - name: Consolidate SHA-256 checksums
+        run: |
+          cat artifacts/SHA256SUMS-*.txt | sort -k2 > artifacts/SHA256SUMS.txt
+          rm -f artifacts/SHA256SUMS-*.txt
+          ls -lh artifacts
+
+      - name: Upload assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          gh release upload "$TAG" \
+            artifacts/veyance-*-setup.exe \
+            artifacts/veyance-*-portable.zip \
+            artifacts/veyance-*.tar.zst \
+            artifacts/SHA256SUMS.txt \
+            --clobber
