@@ -2,6 +2,7 @@ use rune::{Key, KeyEvent, Tx};
 use veyance_core::DownloadId;
 
 use crate::state::{AddTab, NavView, TransferFilter, VeyanceApp};
+use crate::ui::context_menu::open_download_context_menu;
 
 impl VeyanceApp {
     pub fn handle_key(&mut self, ev: &KeyEvent, tx: &mut Tx) -> bool {
@@ -100,6 +101,12 @@ impl VeyanceApp {
                 } else if let Some(&first) = ids.first() {
                     self.select_download(first);
                     tx.scroll_into_view(format!("dl-{first}"));
+                    return true;
+                }
+            }
+            Key::ContextMenu => {
+                if let Some(id) = self.selected_id {
+                    open_download_context_menu(self, id, format!("dl-{id}"), tx);
                     return true;
                 }
             }

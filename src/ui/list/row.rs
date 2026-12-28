@@ -1,10 +1,11 @@
-use rune::{Color, Cursor, El, TextStyle, Tx, col, icon, row, text};
+use rune::{Color, Cursor, El, PointerPress, TextStyle, Tx, col, icon, row, text};
 use veyance_core::{DownloadRecord, DownloadStatus, NIGHT_QUEUE_ID};
 
 use crate::format::{format_bytes, format_eta, format_speed};
 use crate::icons;
 use crate::state::VeyanceApp;
 use crate::theme::VeyanceTheme;
+use crate::ui::context_menu::open_download_context_menu;
 use crate::ui::controls::{
     danger_btn, ghost_icon_btn, plate_btn, segment_lane_tape, spec_chip, status_tag,
 };
@@ -324,6 +325,11 @@ pub(super) fn download_row(
         .on_press(move |s: &mut VeyanceApp| {
             s.select_download(id);
         })
+        .on_secondary_press(
+            move |s: &mut VeyanceApp, press: PointerPress, tx: &mut Tx| {
+                open_download_context_menu(s, id, press, tx);
+            },
+        )
         .child(top_line)
         .child(segment_lane_tape(rec, theme))
         .child(bottom_line)

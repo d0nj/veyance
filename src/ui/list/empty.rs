@@ -1,9 +1,12 @@
-use rune::{Align, El, Key, KeyEvent, TextEdit, TextStyle, Tx, col, icon, row, text};
+use rune::{
+    Align, El, Key, KeyEvent, PointerPress, TextEdit, TextStyle, Tx, col, icon, row, text,
+};
 use rune_kit::TextInput;
 
 use crate::icons;
 use crate::state::{NavView, TransferFilter, VeyanceApp};
 use crate::theme::VeyanceTheme;
+use crate::ui::context_menu::open_workspace_context_menu;
 use crate::ui::controls::{plate_btn, primary_btn};
 
 pub(super) fn empty_state(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
@@ -116,5 +119,8 @@ pub(super) fn empty_state(app: &VeyanceApp, theme: &VeyanceTheme) -> El {
         .grow(1.0)
         .center()
         .padding(32.0)
+        .on_secondary_press(|s: &mut VeyanceApp, press: PointerPress, tx: &mut Tx| {
+            open_workspace_context_menu(s, press, tx);
+        })
         .child(card)
 }

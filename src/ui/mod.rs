@@ -1,4 +1,5 @@
 pub mod add_bar;
+pub mod context_menu;
 pub mod controls;
 pub mod inspector;
 pub mod list;

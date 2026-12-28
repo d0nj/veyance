@@ -4,11 +4,12 @@ mod row;
 use std::borrow::Cow;
 use std::rc::Rc;
 
-use rune::{El, ScrollSpec, col, el};
+use rune::{El, PointerPress, ScrollSpec, Tx, col, el};
 use rune_kit::scroll_bar;
 
 use crate::state::VeyanceApp;
 use crate::theme::VeyanceTheme;
+use crate::ui::context_menu::open_workspace_context_menu;
 
 pub(super) const ROW_HEIGHT: f32 = 88.0;
 
@@ -54,6 +55,9 @@ pub fn download_list(app: &VeyanceApp, theme: &Rc<VeyanceTheme>) -> El {
         .w_full()
         .h_full()
         .scroll(ScrollSpec::default())
+        .on_secondary_press(|s: &mut VeyanceApp, press: PointerPress, tx: &mut Tx| {
+            open_workspace_context_menu(s, press, tx);
+        })
         .child(rows);
 
     scroll_bar(

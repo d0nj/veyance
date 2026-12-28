@@ -57,7 +57,7 @@ Your downloaded files stay untouched.
 
 ## Shortcuts
 
-`Ctrl+N` Add URL · `Ctrl+F` Filter · `Ctrl+I` Inspector · `Ctrl+B` Collapse sidebar · `Space` Pause / resume · `Up` / `Down` Navigate · `Delete` Remove · `Escape` Dismiss
+`Ctrl+N` Add URL · `Ctrl+F` Filter · `Ctrl+I` Inspector · `Ctrl+B` Collapse sidebar · `Space` Pause / resume · `Right-click` / `Menu` Context menu · `Up` / `Down` Navigate · `Delete` Remove · `Escape` Dismiss
 
 ## Browser extension (Chrome & Firefox)
 
