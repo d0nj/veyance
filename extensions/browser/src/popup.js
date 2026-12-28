@@ -6,8 +6,11 @@ import {
   fetchHealth,
   formatBytes,
   formatSpeed,
+  hasCookiePermission,
   isSupportedDownloadUrl,
   loadSettings,
+  requestCookiePermission,
+  revokeCookiePermission,
   saveSettings,
 } from "./api.js";
 
@@ -249,11 +252,28 @@ tokenReveal.addEventListener("click", () => {
 });
 
 cookiesToggle.addEventListener("click", async () => {
+  if (!currentSettings) return;
+  if (!currentSettings.forwardCookies) {
+    const granted = await requestCookiePermission();
+    if (!granted) {
+      setNotice(settingsMsg, "Browser cookie permission was not granted.", "error");
+      return;
+    }
+    currentSettings = await saveSettings({
+      ...currentSettings,
+      forwardCookies: true,
+    });
+    fillSettingsForm(currentSettings);
+    setNotice(settingsMsg, "Cookie forwarding enabled for authenticated downloads.", "ok");
+    return;
+  }
   currentSettings = await saveSettings({
     ...currentSettings,
-    forwardCookies: !currentSettings.forwardCookies,
+    forwardCookies: false,
   });
+  await revokeCookiePermission();
   fillSettingsForm(currentSettings);
+  setNotice(settingsMsg, "Cookie forwarding disabled and permission revoked.", "ok");
 });
 
 testConnBtn.addEventListener("click", async () => {
@@ -300,12 +320,19 @@ settingsForm.addEventListener("submit", async (e) => {
 
 async function init() {
   currentSettings = await loadSettings();
+  const hasCookies = await hasCookiePermission();
+  if (currentSettings.forwardCookies && !hasCookies) {
+    currentSettings = await saveSettings({
+      ...currentSettings,
+      forwardCookies: false,
+    });
+  }
   fillSettingsForm(currentSettings);
   await refresh();
   pollTimer = setInterval(refresh, 1200);
 }
 
-window.addEventListener("unload", () => {
+window.addEventListener("pagehide", () => {
   if (pollTimer) clearInterval(pollTimer);
 });
 

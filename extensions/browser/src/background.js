@@ -2,27 +2,32 @@ import {
   enqueueDownload,
   ext,
   fetchHealth,
+  hasCookiePermission,
   isSupportedDownloadUrl,
   loadSettings,
+  saveSettings,
   shouldInterceptDownload,
 } from "./api.js";
 
 const MENU_DOWNLOAD = "veyance-download";
 const MENU_DOWNLOAD_NIGHT = "veyance-download-night";
 
-function registerContextMenus() {
-  ext.contextMenus.removeAll(() => {
-    const contexts = ["link", "video", "audio", "image"];
-    ext.contextMenus.create({
-      id: MENU_DOWNLOAD,
-      title: "Download with Veyance",
-      contexts,
-    });
-    ext.contextMenus.create({
-      id: MENU_DOWNLOAD_NIGHT,
-      title: "Send to Veyance Night Queue",
-      contexts,
-    });
+async function registerContextMenus() {
+  try {
+    await ext.contextMenus.removeAll();
+  } catch {
+    return;
+  }
+  const contexts = ["link", "video", "audio", "image"];
+  ext.contextMenus.create({
+    id: MENU_DOWNLOAD,
+    title: "Download with Veyance",
+    contexts,
+  });
+  ext.contextMenus.create({
+    id: MENU_DOWNLOAD_NIGHT,
+    title: "Send to Veyance Night Queue",
+    contexts,
   });
 }
 
@@ -51,12 +56,27 @@ ext.runtime.onStartup.addListener(() => {
   updateBadge();
 });
 
+if (ext.permissions && ext.permissions.onRemoved) {
+  ext.permissions.onRemoved.addListener(async () => {
+    const granted = await hasCookiePermission();
+    if (!granted) {
+      const settings = await loadSettings();
+      if (settings.forwardCookies) {
+        await saveSettings({ ...settings, forwardCookies: false });
+      }
+    }
+  });
+}
+
 async function collectAuthHeaders(url, storeId, settings) {
   const headers = [];
+  if (!settings.forwardCookies) {
+    return headers;
+  }
   if (typeof navigator !== "undefined" && navigator.userAgent) {
     headers.push(["User-Agent", navigator.userAgent]);
   }
-  if (!settings.forwardCookies || !ext.cookies || !ext.cookies.getAll) {
+  if (!ext.cookies || !ext.cookies.getAll || !(await hasCookiePermission())) {
     return headers;
   }
   try {
@@ -131,7 +151,13 @@ ext.downloads.onCreated.addListener(async (item) => {
   let storeId;
   if (typeof item.cookieStoreId === "string") {
     storeId = item.cookieStoreId;
-  } else if (item.incognito && ext.cookies && ext.cookies.getAllCookieStores) {
+  } else if (
+    settings.forwardCookies &&
+    item.incognito &&
+    ext.cookies &&
+    ext.cookies.getAllCookieStores &&
+    (await hasCookiePermission())
+  ) {
     try {
       const stores = await ext.cookies.getAllCookieStores();
       const priv = stores.find((s) => s.id && s.id !== "0" && s.id !== "firefox-default");

@@ -88,12 +88,15 @@
           <input id="cfg-excluded" class="input" type="text" placeholder="docs.google.com, figma.com" />
         </div>
 
-        <div class="row-between">
-          <label class="row-label" for="cookies-toggle">Forward page cookies and User-Agent</label>
-          <button id="cookies-toggle" class="switch" type="button" role="switch" aria-checked="true">
-            <span class="switch-thumb"></span>
-            <span class="switch-dot"></span>
-          </button>
+        <div class="toggle-field">
+          <div class="row-between">
+            <label class="row-label" for="cookies-toggle">Forward page cookies (authenticated downloads)</label>
+            <button id="cookies-toggle" class="switch" type="button" role="switch" aria-checked="false">
+              <span class="switch-thumb"></span>
+              <span class="switch-dot"></span>
+            </button>
+          </div>
+          <p class="field-hint">Requests optional cookie access only when enabled. Sent only to localhost Veyance.</p>
         </div>
 
         <p id="settings-msg" class="notice hidden"></p>

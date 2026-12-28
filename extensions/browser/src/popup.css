@@ -134,6 +134,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: space-between;
+  flex-shrink: 0;
   cursor: pointer;
 }
 
@@ -364,6 +365,18 @@ body {
   font-size: 11.5px;
   font-weight: 500;
   color: var(--fg-muted);
+}
+
+.toggle-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-hint {
+  font-size: 11px;
+  color: var(--fg-faint);
+  line-height: 1.35;
 }
 
 .field-grid {

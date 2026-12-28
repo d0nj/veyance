@@ -4,11 +4,79 @@ export const DEFAULT_SETTINGS = {
   serverUrl: "http://127.0.0.1:6890",
   token: "",
   intercept: true,
-  forwardCookies: true,
+  forwardCookies: false,
   defaultQueue: "main",
   minSizeMb: 5,
   excludedDomains: "",
 };
+
+export const COOKIE_HOST_ORIGINS = ["http://*/*", "https://*/*"];
+
+export function isFirefox() {
+  return typeof globalThis.browser !== "undefined";
+}
+
+export function cookiePermissionDescriptor(includeDataCollection = isFirefox()) {
+  return {
+    permissions: ["cookies"],
+    origins: COOKIE_HOST_ORIGINS,
+    ...(includeDataCollection ? { data_collection: ["websiteContent"] } : {}),
+  };
+}
+
+export async function hasCookiePermission() {
+  if (!ext.permissions || !ext.permissions.contains) {
+    return false;
+  }
+  try {
+    return Boolean(await ext.permissions.contains(cookiePermissionDescriptor()));
+  } catch {
+    if (!isFirefox()) {
+      return false;
+    }
+    try {
+      return Boolean(await ext.permissions.contains(cookiePermissionDescriptor(false)));
+    } catch {
+      return false;
+    }
+  }
+}
+
+export async function requestCookiePermission() {
+  if (!ext.permissions || !ext.permissions.request) {
+    return false;
+  }
+  try {
+    return Boolean(await ext.permissions.request(cookiePermissionDescriptor()));
+  } catch {
+    if (!isFirefox()) {
+      return false;
+    }
+    try {
+      return Boolean(await ext.permissions.request(cookiePermissionDescriptor(false)));
+    } catch {
+      return false;
+    }
+  }
+}
+
+export async function revokeCookiePermission() {
+  if (!ext.permissions || !ext.permissions.remove) {
+    return false;
+  }
+  try {
+    return Boolean(await ext.permissions.remove(cookiePermissionDescriptor()));
+  } catch {
+    if (!isFirefox()) {
+      return false;
+    }
+    try {
+      return Boolean(await ext.permissions.remove(cookiePermissionDescriptor(false)));
+    } catch {
+      return false;
+    }
+  }
+}
 
 const INTERCEPT_EXTENSIONS = new Set([
   "zip", "tar", "gz", "tgz", "bz2", "xz", "zst", "7z", "rar", "iso", "img",
