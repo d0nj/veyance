@@ -1,7 +1,7 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use tokio::sync::mpsc;
 
@@ -165,13 +165,19 @@ impl Coordinator {
                 .await;
             });
 
+            let started_at = Instant::now();
+            let mut samples = VecDeque::with_capacity(36);
+            samples.push_back((started_at, initial_bytes));
+
             self.active.insert(
                 id,
                 ActiveEntry {
                     transfer: active_transfer,
-                    last_bytes: initial_bytes,
-                    last_sample: Instant::now(),
+                    samples,
                     ema_speed_bps: 0.0,
+                    displayed_eta_secs: None,
+                    last_display_update: started_at,
+                    has_displayed_speed: false,
                     join,
                 },
             );
@@ -179,45 +185,93 @@ impl Coordinator {
     }
 
     pub(super) fn on_telemetry_tick(&mut self) {
+        const SPEED_WINDOW: Duration = Duration::from_secs(3);
+        const DISPLAY_CADENCE: Duration = Duration::from_secs(1);
+        const INITIAL_DISPLAY_DELAY: Duration = Duration::from_millis(350);
+
         let now = Instant::now();
         for (id, entry) in &mut self.active {
             let current_bytes = entry.transfer.live_downloaded_bytes();
-            let elapsed = now
-                .saturating_duration_since(entry.last_sample)
-                .as_secs_f64();
-            let delta = current_bytes.saturating_sub(entry.last_bytes);
-            entry.last_bytes = current_bytes;
-            entry.last_sample = now;
-
-            let instant_bps = if elapsed > 0.001 {
-                delta as f64 / elapsed
-            } else {
-                0.0
-            };
-
-            if entry.ema_speed_bps == 0.0 {
-                entry.ema_speed_bps = instant_bps;
-            } else {
-                entry.ema_speed_bps = entry.ema_speed_bps * 0.65 + instant_bps * 0.35;
+            entry.samples.push_back((now, current_bytes));
+            while entry.samples.len() > 2
+                && entry
+                    .samples
+                    .get(1)
+                    .is_some_and(|(ts, _)| now.saturating_duration_since(*ts) >= SPEED_WINDOW)
+            {
+                entry.samples.pop_front();
             }
-            let speed_bps = entry.ema_speed_bps.round() as u64;
+
             let conns = entry.transfer.active_connections.load(Ordering::Relaxed);
             let segs = entry.transfer.snapshot_live_segments();
+            let since_display = now.saturating_duration_since(entry.last_display_update);
 
-            if let Some(rec) = self.downloads.iter_mut().find(|d| d.id == *id) {
+            let (window_elapsed, window_delta) = entry
+                .samples
+                .front()
+                .map(|&(ts, bytes)| {
+                    (
+                        now.saturating_duration_since(ts).as_secs_f64(),
+                        current_bytes.saturating_sub(bytes),
+                    )
+                })
+                .unwrap_or((0.0, 0));
+
+            let ready_for_initial = !entry.has_displayed_speed
+                && window_delta > 0
+                && since_display >= INITIAL_DISPLAY_DELAY;
+            let ready_for_tick = since_display >= DISPLAY_CADENCE;
+
+            if (ready_for_initial || ready_for_tick) && window_elapsed > 0.05 {
+                let window_bps = window_delta as f64 / window_elapsed;
+                if !entry.has_displayed_speed || entry.ema_speed_bps <= 0.0 {
+                    entry.ema_speed_bps = window_bps;
+                } else {
+                    entry.ema_speed_bps = entry.ema_speed_bps * 0.70 + window_bps * 0.30;
+                }
+                let speed_bps = entry.ema_speed_bps.round() as u64;
+                let elapsed_display_secs = since_display.as_secs_f64();
+                entry.last_display_update = now;
+                entry.has_displayed_speed = true;
+
+                if let Some(rec) = self.downloads.iter_mut().find(|d| d.id == *id) {
+                    rec.downloaded_bytes = current_bytes;
+                    rec.speed_bps = speed_bps;
+                    rec.peak_speed_bps = rec.peak_speed_bps.max(speed_bps);
+                    rec.active_connections = conns;
+                    rec.segments = segs;
+                    let next_eta = match (rec.total_bytes, speed_bps) {
+                        (Some(total), _) if current_bytes >= total => Some(0),
+                        (Some(total), bps) if bps > 0 => {
+                            let raw = total.saturating_sub(current_bytes) as f64 / bps as f64;
+                            match entry.displayed_eta_secs {
+                                Some(prev) if prev > 10 && raw > 10.0 => {
+                                    let expected = (prev as f64 - elapsed_display_secs).max(0.0);
+                                    let ratio = if expected > 0.0 { raw / expected } else { 1.0 };
+                                    if (0.5..=2.0).contains(&ratio) {
+                                        Some((expected * 0.65 + raw * 0.35).round() as u64)
+                                    } else {
+                                        Some(raw.round() as u64)
+                                    }
+                                }
+                                _ => Some(raw.round() as u64),
+                            }
+                        }
+                        _ => None,
+                    };
+                    entry.displayed_eta_secs = next_eta;
+                    rec.eta_secs = next_eta;
+                    rec.push_speed_sample(speed_bps);
+                }
+            } else if let Some(rec) = self.downloads.iter_mut().find(|d| d.id == *id) {
                 rec.downloaded_bytes = current_bytes;
-                rec.speed_bps = speed_bps;
-                rec.peak_speed_bps = rec.peak_speed_bps.max(speed_bps);
                 rec.active_connections = conns;
                 rec.segments = segs;
-                rec.eta_secs = match (rec.total_bytes, speed_bps) {
-                    (Some(total), bps) if bps > 0 => {
-                        Some(total.saturating_sub(current_bytes) / bps)
-                    }
-                    (Some(total), _) if current_bytes >= total => Some(0),
-                    _ => None,
-                };
-                rec.push_speed_sample(speed_bps);
+                if let Some(total) = rec.total_bytes
+                    && current_bytes >= total
+                {
+                    rec.eta_secs = Some(0);
+                }
             }
         }
 

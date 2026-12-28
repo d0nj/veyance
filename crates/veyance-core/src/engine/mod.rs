@@ -2,7 +2,7 @@ mod commands;
 mod http;
 mod scheduler;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
@@ -102,9 +102,11 @@ pub(super) enum InternalEvent {
 
 pub(super) struct ActiveEntry {
     pub(super) transfer: Arc<ActiveTransfer>,
-    pub(super) last_bytes: u64,
-    pub(super) last_sample: Instant,
+    pub(super) samples: VecDeque<(Instant, u64)>,
     pub(super) ema_speed_bps: f64,
+    pub(super) displayed_eta_secs: Option<u64>,
+    pub(super) last_display_update: Instant,
+    pub(super) has_displayed_speed: bool,
     pub(super) join: tokio::task::JoinHandle<()>,
 }
 

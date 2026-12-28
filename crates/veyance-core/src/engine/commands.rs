@@ -660,8 +660,13 @@ impl Coordinator {
                     rec.segments.clear();
                 }
                 if let Some(entry) = self.active.get_mut(&id) {
-                    entry.last_bytes = 0;
+                    let now = std::time::Instant::now();
+                    entry.samples.clear();
+                    entry.samples.push_back((now, 0));
                     entry.ema_speed_bps = 0.0;
+                    entry.displayed_eta_secs = None;
+                    entry.has_displayed_speed = false;
+                    entry.last_display_update = now;
                 }
                 self.publish_snapshot();
             }
