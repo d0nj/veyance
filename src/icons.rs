@@ -3,7 +3,7 @@ use rune::Icon;
 pub static BRAND_MARK: Icon = Icon {
     name: "veyance-brand",
     view: 16.0,
-    body: r#"<path d="M2.25 3.25L8 13L13.75 3.25" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M5.25 3.25L8 8L10.75 3.25" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>"#,
+    body: r#"<path d="M1 2H3V8H1ZM4 5H6V11H4ZM7 8H9V14H7ZM10 5H12V11H10ZM13 2H15V8H13Z" fill="currentColor"/>"#,
 };
 
 pub static ALL_DOWNLOADS: Icon = Icon {

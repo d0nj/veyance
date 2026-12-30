@@ -102,33 +102,13 @@ fn protocol_download_url(args: &[String]) -> Option<String> {
 fn build_tray_icon() -> TrayIcon {
     let size = 16usize;
     let mut pixels = vec![0u8; size * size * 4];
-    let set_px = |buf: &mut [u8], x: usize, y: usize, r: u8, g: u8, b: u8, a: u8| {
-        if x < size && y < size {
-            let idx = (y * size + x) * 4;
-            buf[idx] = r;
-            buf[idx + 1] = g;
-            buf[idx + 2] = b;
-            buf[idx + 3] = a;
+    for (left, top) in [(1, 2), (4, 5), (7, 8), (10, 5), (13, 2)] {
+        for y in top..top + 6 {
+            for x in left..left + 2 {
+                let idx = (y * size + x) * 4;
+                pixels[idx..idx + 4].copy_from_slice(&[240, 108, 52, 255]);
+            }
         }
-    };
-
-    for y in 2..14 {
-        let t = (y - 2) as f32 / 11.0;
-        let dx = ((1.0 - t) * 6.0).round() as usize;
-        let left = 7usize.saturating_sub(dx);
-        let right = (8 + dx).min(15);
-        set_px(&mut pixels, left, y, 240, 108, 52, 255);
-        set_px(&mut pixels, left.saturating_add(1), y, 240, 108, 52, 255);
-        set_px(&mut pixels, right, y, 240, 108, 52, 255);
-        set_px(&mut pixels, right.saturating_sub(1), y, 240, 108, 52, 255);
-    }
-    for y in 3..9 {
-        let t = (y - 3) as f32 / 5.0;
-        let dx = ((1.0 - t) * 2.5).round() as usize;
-        let left = 7usize.saturating_sub(dx);
-        let right = (8 + dx).min(15);
-        set_px(&mut pixels, left, y, 245, 232, 212, 255);
-        set_px(&mut pixels, right, y, 245, 232, 212, 255);
     }
 
     TrayIcon::rgba(size as u32, size as u32, pixels)
