@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/d0nj/veyance/compare/v0.1.2...v0.1.3) (2026-12-30)
+
+
+### Features
+
+* **brand:** new parallel-lanes app icon ([#5](https://github.com/d0nj/veyance/issues/5)) ([a073c2f](https://github.com/d0nj/veyance/commit/a073c2f1996c052213c8bdc7dfcadf098ed95cf5))
+
 ## [0.1.2](https://github.com/d0nj/veyance/compare/v0.1.1...v0.1.2) (2026-12-28)
 
 
